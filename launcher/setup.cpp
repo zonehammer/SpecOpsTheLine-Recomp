@@ -5,7 +5,7 @@
 //   1. gets the tools: Git, CMake, Ninja, Clang (llvm-mingw) and Python - the
 //      ones already installed are used, the rest are downloaded (latest
 //      releases, from GitHub and nuget.org) into <folder>\tools,
-//   2. clones (or updates) github.com/zonehammer/SpecOpsTheLine--Recompilerd into <folder>\sotl-recomp
+//   2. clones (or updates) github.com/zonehammer/SpecOpsTheLine-Recomp into <folder>\sotl-recomp
 //      and checks out the latest release,
 //   3. runs tools\build.py --iso <ISO or folder> there (extract or copy, recompile, build),
 //   4. adds a desktop shortcut to the launcher, and if asked, deletes what only
@@ -57,7 +57,7 @@ namespace fs = std::filesystem;
 namespace
 {
     constexpr wchar_t kTitle[] = L"Spec Ops: The Line Recompiled Setup";
-    constexpr char kRepoUrl[] = "https://github.com/zonehammer/SpecOpsTheLine--Recompilerd.git";
+    constexpr char kRepoUrl[] = "https://github.com/zonehammer/SpecOpsTheLine-Recomp.git";
 
     enum
     {
@@ -375,7 +375,7 @@ namespace
     std::wstring LatestReleaseTag()
     {
         std::string json;
-        if (!Get(L"https://api.github.com/repos/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest", &json, nullptr))
+        if (!Get(L"https://api.github.com/repos/zonehammer/SpecOpsTheLine-Recomp/releases/latest", &json, nullptr))
             return {};
         std::smatch m;
         std::regex tag("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");

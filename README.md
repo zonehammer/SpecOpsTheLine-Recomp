@@ -5,18 +5,18 @@
 <p align="center">A native Windows port of <b>Spec Ops: The Line</b> (Xbox 360), built from your own disc.</p>
 
 <p align="center">
-  <a href="https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest"><img src="https://img.shields.io/github/v/release/zonehammer/SpecOpsTheLine--Recompilerd?label=release&color=b3121d" alt="Latest release"></a>
-  <a href="https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/actions/workflows/windows.yml"><img src="https://img.shields.io/github/actions/workflow/status/zonehammer/SpecOpsTheLine--Recompilerd/windows.yml?branch=main&label=build" alt="Build status"></a>
+  <a href="https://github.com/zonehammer/SpecOpsTheLine-Recomp/releases/latest"><img src="https://img.shields.io/github/v/release/zonehammer/SpecOpsTheLine-Recomp?label=release&color=b3121d" alt="Latest release"></a>
+  <a href="https://github.com/zonehammer/SpecOpsTheLine-Recomp/actions/workflows/windows.yml"><img src="https://img.shields.io/github/actions/workflow/status/zonehammer/SpecOpsTheLine-Recomp/windows.yml?branch=main&label=build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3c3c40" alt="Windows 10 and 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-8a929c" alt="MIT licence"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/zonehammer/SpecOpsTheLine-Recomp/releases/latest"><b>Download</b></a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
   <a href="#installing-windows-1011-64-bit">Installing</a> ·
-  <a href="https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/issues">Report a problem</a>
+  <a href="https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues">Report a problem</a>
 </p>
 
 > [!IMPORTANT]
@@ -68,7 +68,7 @@ At 21:9:
 **Version 0.1.0, the first one.** The game starts, begins a new campaign and plays. The opening has been played, all the
 campaign's levels have been opened and played for a moment, and the story runs at the same speed at 30, 60 and 120 FPS.
 Nobody has played it from start to finish yet, so please
-[report](https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/issues) what you find.
+[report](https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues) what you find.
 
 Not tested yet: whole chapters, very long sessions, a real ultrawide monitor, 32:9, DLC, handheld PCs and Linux.
 Online play isn't supported.
@@ -81,7 +81,7 @@ You need your own Spec Ops: The Line disc image, or the folder of an already ext
 (the extracted disc takes 6 GB of it), besides the disc image itself.
 
 1. Download **SOTLSetup.exe** from the
-   [latest release](https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest).
+   [latest release](https://github.com/zonehammer/SpecOpsTheLine-Recomp/releases/latest).
 2. Run it, choose your disc image (or extracted folder) and a folder to install to, and press
    **Install**. It downloads the build tools it needs (Git, CMake, Ninja, Clang, Python),
    gets this source code, extracts your disc and builds the game on your PC. The first build
@@ -104,8 +104,8 @@ saves and settings stay.
 2. Build:
 
    ```bat
-   git clone --recursive https://github.com/zonehammer/SpecOpsTheLine--Recompilerd.git
-   cd SpecOpsTheLine--Recompilerd
+   git clone --recursive https://github.com/zonehammer/SpecOpsTheLine-Recomp.git
+   cd SpecOpsTheLine-Recomp
    python tools\build.py --iso "D:\path\to\SpecOpsTheLine.iso"
    ```
 

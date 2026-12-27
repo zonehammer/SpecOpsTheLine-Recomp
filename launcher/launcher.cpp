@@ -977,7 +977,7 @@ namespace
                         L"This copy can't update itself (it isn't a built source folder with SOTLSetup.exe). Download "
                         L"SOTLSetup.exe from the GitHub releases page and run it.",
                         L"Spec Ops: The Line Launcher", MB_ICONINFORMATION);
-            ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest", nullptr,
+            ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/SpecOpsTheLine-Recomp/releases/latest", nullptr,
                           nullptr, SW_SHOWNORMAL);
             return;
         }
@@ -1018,7 +1018,7 @@ namespace
         SetWindowTextW(Item(kUpdateText), L"Checking...");
         EnableWindow(Item(kCheckUpdates), FALSE);
         std::thread([] {
-            std::string json = HttpsGet(L"api.github.com", L"/repos/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest");
+            std::string json = HttpsGet(L"api.github.com", L"/repos/zonehammer/SpecOpsTheLine-Recomp/releases/latest");
             std::wstring* text = new std::wstring;
             size_t at = json.find("\"tag_name\"");
             size_t q1 = at == std::string::npos ? at : json.find('"', json.find(':', at) + 1);
@@ -1114,7 +1114,7 @@ namespace
                          L"report the bug? Attach the zip and describe what happened.")
                             .c_str(),
                         L"Spec Ops: The Line Launcher", MB_YESNO | MB_ICONINFORMATION) == IDYES)
-            ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/issues/new", nullptr, nullptr,
+            ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues/new", nullptr, nullptr,
                           SW_SHOWNORMAL);
     }
 
