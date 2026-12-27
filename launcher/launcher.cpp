@@ -121,7 +121,7 @@ namespace
         kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kScreenFilter, kFilterStrength, kBloom, kMotion, kDof, kColourFx, kShake, kAimView, kFov, kAsyncShaders, kShaderPreload, kLanguage, kDeadLeft, kDeadRight,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
-        kMonitor, kPadTest, kAchievements, kHandheld, kAddDlc, kCheatGod, kCheatOneHit, kCheatAmmo, kCheatFocus, kHelp, kTabFirst,   // the sections, in order
+        kMonitor, kPadTest, kAchievements, kHandheld, kAddDlc, kCheatGod, kCheatOneHit, kCheatAmmo, kCheatSquad, kCheatChapters, kHelp, kTabFirst,   // the sections, in order
         kMenuOpenSaves = 500, kMenuBackup, kMenuImportZip, kMenuImportFolder, kMenuClearShaders, kMenuFreeSpace,
 
         kKeyFirst = 300,                       // one combo per keybinds action
@@ -478,7 +478,8 @@ namespace
         s_ini.Set("god_mode", Checked(kCheatGod));
         s_ini.Set("one_hit_kills", Checked(kCheatOneHit));
         s_ini.Set("infinite_ammo", Checked(kCheatAmmo));
-        s_ini.Set("infinite_focus", Checked(kCheatFocus));
+        s_ini.Set("squad_god", Checked(kCheatSquad));
+        s_ini.Set("unlock_chapters", Checked(kCheatChapters));
         s_ini.Set("aim_view", Pos(kAimView));
         s_ini.Set("field_of_view", Pos(kFov));
         s_ini.Set("button_prompts", Selected(kPrompts));
@@ -1504,10 +1505,11 @@ namespace
 
         // Cheats (sotl_cheats.cpp, as the F1 menu's Cheats page).
         AddSection(L"Cheats", L"All off unless you turn them on. They work at once, in the middle of a fight too.");
-        Check(kCheatGod, L"God mode", ini.Get("god_mode", 0) != 0, L"Hits take no health off Jack or Shadow. Falling to your death still kills.");
-        Check(kCheatOneHit, L"One-hit kills", ini.Get("one_hit_kills", 0) != 0, L"Any hit of yours kills an enemy. Turn it off if a boss fight gets stuck.");
-        Check(kCheatAmmo, L"Endless ammo", ini.Get("infinite_ammo", 0) != 0, L"Your guns never run out or need reloading.");
-        Check(kCheatFocus, L"Endless focus", ini.Get("infinite_focus", 0) != 0, L"Focus mode never runs out.");
+        Check(kCheatGod, L"God mode", ini.Get("god_mode", 0) != 0, L"Hits take no health off you.");
+        Check(kCheatSquad, L"Squad god mode", ini.Get("squad_god", 0) != 0, L"Lugo and Adams can't be brought down either.");
+        Check(kCheatOneHit, L"One-hit kills", ini.Get("one_hit_kills", 0) != 0, L"Any hit of yours kills an enemy.");
+        Check(kCheatAmmo, L"Endless ammo", ini.Get("infinite_ammo", 0) != 0, L"Guns and grenades never run out or need reloading.");
+        Check(kCheatChapters, L"Unlock all chapters", ini.Get("unlock_chapters", 0) != 0, L"Every chapter in Select Chapter. This stays in your save.");
 
         AddSection(L"Help", L"Updates, bug reports and your achievements.");
         Button(kCheckUpdates, L"Updates", L"Check", L"Looks for a new release on GitHub.");

@@ -29,6 +29,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "sotl_script.h"
+
 using namespace sotl;
 
 extern "C" void __imp__sub_8232D6B0(PPCContext& ctx, uint8_t* base);
@@ -179,6 +181,36 @@ namespace
     }
 }
 
+namespace sotl::script
+{
+    // Walks a class (or struct) and what it is made from: UStruct super +0x3C, first field +0x44,
+    // UField next +0x40, UProperty offset +0x58, UBoolProperty mask / UStructProperty struct +0x78.
+    Property Find(PPCContext& ctx, uint8_t* base, uint32_t type, const char* name)
+    {
+        static std::unordered_map<std::string, Property> found;
+        auto [it, fresh] = found.try_emplace(std::to_string(type) + name);
+        if (fresh)
+        {
+            for (uint32_t c = type; c && !it->second.offset; c = PPC_LOAD_U32(c + 0x3C))
+                for (uint32_t f = PPC_LOAD_U32(c + 0x44); f; f = PPC_LOAD_U32(f + 0x40))
+                    if (Name(ctx, base, PPC_LOAD_U64(f + kObjectName)) == name)
+                    {
+                        it->second = { PPC_LOAD_U32(f + 0x58), PPC_LOAD_U32(f + 0x78) };
+                        break;
+                    }
+            Log("Script: %s is at +%X (%X)", name, it->second.offset, it->second.extra);
+        }
+        return it->second;
+    }
+
+    void Call(PPCContext& ctx, uint8_t* base, uint32_t object, const char* function, uint32_t params) { CallScript(ctx, base, object, function, params); }
+    void Command(PPCContext& ctx, uint8_t* base, uint32_t player, const char* text)
+    {
+        CallScript(ctx, base, player, "EnableCheats", 0);
+        ::Command(ctx, base, player, text);
+    }
+}
+
 PPC_FUNC(sub_8232D6B0)
 {
     static const std::string trace = [] { const char* e = std::getenv("SOTL_TRACE_SCRIPT"); return std::string(e ? e : ""); }();
@@ -187,8 +219,12 @@ PPC_FUNC(sub_8232D6B0)
     if (fix && ctx.r3.u32 && event == "Activated")
         TitleFade(ctx, base, ctx.r3.u32);
     static const bool commands = std::getenv("SOTL_COMMANDS") != nullptr;
-    if (commands && event == "PlayerTick")
-        TimedCommands(ctx, base, ctx.r3.u32);
+    if (event == "PlayerTick")
+    {
+        if (commands)
+            TimedCommands(ctx, base, ctx.r3.u32);
+        script::CheatTick(ctx, base, ctx.r3.u32);
+    }
     if (!trace.empty() && (trace == "*" || ("," + trace + ",").find("," + event + ",") != std::string::npos))
         Log("Script: %s.%s", Path(ctx, base, ctx.r3.u32).c_str(), event.c_str());
     __imp__sub_8232D6B0(ctx, base);

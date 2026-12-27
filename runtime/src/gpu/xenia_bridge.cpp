@@ -2617,6 +2617,12 @@ namespace
                 { "One-hit kills", "Any hit of yours kills an enemy. Turn it off if a boss fight gets stuck.", sotl::options::OneHitKills, sotl::options::SetOneHitKills },
                 { "Endless ammo", "Your guns never run out or need reloading.", sotl::options::InfiniteAmmo, sotl::options::SetInfiniteAmmo },
                 { "Endless focus", "Focus mode never runs out.", sotl::options::InfiniteGauge, sotl::options::SetInfiniteGauge },
+#elif GAME_SOTL
+                { "God mode", "Hits take no health off you.", sotl::options::GodMode, sotl::options::SetGodMode },
+                { "Squad god mode", "Lugo and Adams can't be brought down either.", sotl::options::SquadGod, sotl::options::SetSquadGod },
+                { "One-hit kills", "Any hit of yours kills an enemy.", sotl::options::OneHitKills, sotl::options::SetOneHitKills },
+                { "Endless ammo", "Guns and grenades never run out or need reloading.", sotl::options::InfiniteAmmo, sotl::options::SetInfiniteAmmo },
+                { "Unlock all chapters", "Every chapter in Select Chapter. This stays in your save, also when you turn it off again.", sotl::options::UnlockChapters, sotl::options::SetUnlockChapters },
 #else
                 { "God mode", "Hits take no health off you. Turn it off for the first boss: the story needs you to lose.", sotl::options::GodMode, sotl::options::SetGodMode },
                 { "One-hit kills", "Any hit of yours kills an enemy. Turn it off if a boss fight gets stuck.", sotl::options::OneHitKills, sotl::options::SetOneHitKills },

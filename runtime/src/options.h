@@ -75,6 +75,10 @@ namespace sotl::options
     int ColourStrength();
     struct Effects { int glow, motion, distance, colour, shake; };
     void SetEffects(const Effects& e);
+    bool SquadGod();                // Spec Ops: Lugo and Adams (sotl_cheats.cpp)
+    void SetSquadGod(bool v);
+    bool UnlockChapters();
+    void SetUnlockChapters(bool v);
     bool OneHitKills();
     void SetOneHitKills(bool v);
     bool InfiniteTequila();
