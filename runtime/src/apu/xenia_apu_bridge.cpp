@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <condition_variable>
 #include <memory>
@@ -177,7 +178,38 @@ namespace sotl::apu
                xe::threading::WaitResult::kSuccess;
     }
 
-    void SubmitFrame(Output* out, uint32_t guest) { out->driver->SubmitFrame(guest); }
+    // SOTL_TEST_VOLUME=5: play at 5%, for test runs next to somebody using the PC. Not set: the
+    // game's sound goes out untouched. The driver copies the frame before it returns, so the
+    // game's own samples are put back straight after.
+    void SubmitFrame(Output* out, uint32_t guest)
+    {
+        static const float volume = [] {
+            const char* v = std::getenv("SOTL_TEST_VOLUME");
+            if (!v)
+                return 1.0f;
+            float f = float(std::atof(v)) / 100.0f;
+            f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+            renderer_host::Log(("Audio: test volume " + std::to_string(int(f * 100.0f + 0.5f)) + "%").c_str());
+            return f;
+        }();
+        if (volume == 1.0f)
+            return out->driver->SubmitFrame(guest);
+        constexpr int kSamples = 6 * 256;
+        auto* frame = s_memory->TranslateVirtual<uint32_t*>(guest);
+        uint32_t original[kSamples];
+        std::memcpy(original, frame, sizeof(original));
+        for (int i = 0; i < kSamples; i++)
+        {
+            uint32_t bits = __builtin_bswap32(original[i]);
+            float sample;
+            std::memcpy(&sample, &bits, 4);
+            sample *= volume;
+            std::memcpy(&bits, &sample, 4);
+            frame[i] = __builtin_bswap32(bits);
+        }
+        out->driver->SubmitFrame(guest);
+        std::memcpy(frame, original, sizeof(original));
+    }
 #else
     struct Output {};
     Output* OpenOutput(uint8_t*, uint8_t*) { return nullptr; }
