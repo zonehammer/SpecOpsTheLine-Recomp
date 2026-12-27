@@ -14,6 +14,8 @@ namespace sotl::script
     void Call(PPCContext& ctx, uint8_t* base, uint32_t object, const char* function, uint32_t params);
     void Command(PPCContext& ctx, uint8_t* base, uint32_t player, const char* text);
 
+    // sotl_camera.cpp, when the player's native UpdateRotation looks up the event that turns the view.
+    void MouseTurn(PPCContext& ctx, uint8_t* base, uint32_t player);
     // sotl_cheats.cpp, from every tick of the player.
     void CheatTick(PPCContext& ctx, uint8_t* base, uint32_t player);
 }

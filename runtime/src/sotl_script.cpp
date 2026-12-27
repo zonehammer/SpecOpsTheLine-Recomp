@@ -218,6 +218,8 @@ PPC_FUNC(sub_8232D6B0)
     const std::string& event = Name(ctx, base, ctx.r4.u64);
     if (fix && ctx.r3.u32 && event == "Activated")
         TitleFade(ctx, base, ctx.r3.u32);
+    if (uint32_t(ctx.lr) == 0x82B73788)
+        script::MouseTurn(ctx, base, ctx.r3.u32);
     static const bool commands = std::getenv("SOTL_COMMANDS") != nullptr;
     if (event == "PlayerTick")
     {
@@ -226,7 +228,7 @@ PPC_FUNC(sub_8232D6B0)
         script::CheatTick(ctx, base, ctx.r3.u32);
     }
     if (!trace.empty() && (trace == "*" || ("," + trace + ",").find("," + event + ",") != std::string::npos))
-        Log("Script: %s.%s", Path(ctx, base, ctx.r3.u32).c_str(), event.c_str());
+        Log("Script: %s.%s (from %X)", Path(ctx, base, ctx.r3.u32).c_str(), event.c_str(), uint32_t(ctx.lr));
     __imp__sub_8232D6B0(ctx, base);
 }
 #endif
