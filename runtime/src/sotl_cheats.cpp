@@ -7,13 +7,16 @@
 // - One-hit kills: the damage you do counts 1000 times (Pawn.DamageScaling, which
 //   YGameInfo.ReduceDamage applies). Taking the enemies' health away instead made the soldiers in
 //   the epilogue, who only fight if you do, attack at once.
-// - Unlock chapters: the developers' UnlockAllMissionsPersistent, once; it is kept in the save.
+// - Unlock chapters: YProfileSettings.UnlockAllMissions, kept in the save. Looked at again and
+//   again, because pressing Start with a new save resets the profile. The menu's own copy of the
+//   progress ("PlayerProgress") is taken when the title level loads, so it is set as well.
 #include "game.h"
 #if GAME_SOTL
 #include "log.h"
 #include "options.h"
 #include "sotl_script.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <unordered_map>
 
@@ -57,6 +60,48 @@ namespace
             Log("Cheat: %s %s", name, now ? "on" : "off");
         before = now;
     }
+}
+
+static void UnlockChapters(PPCContext& ctx, uint8_t* base, uint32_t player)
+{
+    static auto s_next = std::chrono::steady_clock::now();
+    if (std::chrono::steady_clock::now() < s_next)
+        return;
+    s_next = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+
+    constexpr uint32_t kLast = 16;      // the epilogue
+    PPCContext saved = ctx;
+    ctx.r1.u64 -= 0x200;
+    const uint32_t params = ctx.r1.u32 + 0x80;
+    auto call = [&](uint32_t object, const char* function, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0, uint32_t d = 0) {
+        for (int i = 0; i < 0x40; i += 4)
+            PPC_STORE_U32(params + i, 0);
+        PPC_STORE_U32(params, a), PPC_STORE_U32(params + 4, b), PPC_STORE_U32(params + 8, c), PPC_STORE_U32(params + 12, d);
+        Call(ctx, base, object, function, params);
+        return PPC_LOAD_U32(params);
+    };
+    if (uint32_t profile = call(player, "GetProfile"); profile && call(profile, "GetMissionProgressByNumber") != kLast)
+    {
+        call(profile, "UnlockAllMissions");
+        const bool done = call(profile, "GetMissionProgressByNumber") == kLast;
+        static bool s_said = false;
+        if (done || !s_said)
+            Log("Cheat: chapters %s", done ? "unlocked" : "not unlocked yet, the profile isn't ready");
+        s_said = true;
+        if (done)
+        {
+            call(player, "SaveProfile");
+            if (uint32_t game = Pointer(ctx, base, Pointer(ctx, base, player, "WorldInfo"), "Game"))
+            {
+                static const char kKey[] = "PlayerProgress";
+                const uint32_t text = params + 0x80;
+                for (uint32_t i = 0; i < sizeof(kKey); i++)
+                    PPC_STORE_U16(text + i * 2, kKey[i]);
+                call(game, "SetPersistenDataINT", text, sizeof(kKey), sizeof(kKey), kLast);
+            }
+        }
+    }
+    ctx = saved;
 }
 
 // SOTL_TRACE_HEALTH=1: every change of an enemy's health.
@@ -128,8 +173,8 @@ void sotl::script::CheatTick(PPCContext& ctx, uint8_t* base, uint32_t player)
         Said(ammo, s_ammo, "endless ammo");
         Said(oneHit, s_oneHit, "one-hit kills");
     }
-    if (chapters && !s_chapters)
-        Command(ctx, base, player, "UnlockAllMissionsPersistent");
+    if (chapters)
+        UnlockChapters(ctx, base, player);
     Said(chapters, s_chapters, "unlock chapters");
     s_busy = false;
 }
