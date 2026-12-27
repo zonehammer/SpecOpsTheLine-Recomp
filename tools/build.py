@@ -36,8 +36,6 @@ BUILD = os.path.join(REPO, "build")
 GAME_XEX = os.path.join(REPO, "game", "extracted", "default.xex")
 GENERATED = os.path.join(REPO, "generated", "ppc")
 STAMP = os.path.join(GENERATED, ".config-stamp")
-TU_XEXP = os.path.join(REPO, "game", "title_update", "default.xexp")
-TU_XEX = os.path.join(REPO, "game", "title_update", "default_tu1.xex")   # XenonRecomp makes it, the game loads it
 CONFIG_FILES = [os.path.join(REPO, "config", f) for f in ("SOTL_config.toml", "SOTL_switch_tables.toml")]
 PATCH = os.path.join(REPO, "patches", "xenonrecomp-sotl.patch")
 
@@ -172,30 +170,6 @@ def with_log():
     return p.wait()
 
 
-def use_title_update(args):
-    """Switch every path to the Title Update build's own, so the disc version's build is left alone."""
-    global BUILD, GENERATED, STAMP, CONFIG_FILES
-    if args.title_update:
-        run([sys.executable, os.path.join(REPO, "tools", "title_update.py"), args.title_update, TU_XEXP])
-    elif not os.path.exists(TU_XEXP):
-        sys.exit("\nThe title update isn't set up yet. Pass your copy of it once:\n"
-                 '    python tools/build.py --title-update "path/to/title update"')
-    BUILD = os.path.join(REPO, "build-tu1")
-    GENERATED = os.path.join(REPO, "generated", "ppc_tu1")
-    STAMP = os.path.join(GENERATED, ".config-stamp")
-    CONFIG_FILES = [os.path.join(REPO, "config", f)
-                    for f in ("SOTL_TU1_config.toml", "SOTL_TU1_switch_tables.toml")]
-
-
-def carry_settings(folder):
-    """The title update build starts with the launcher settings of the disc version."""
-    old = os.path.join(REPO, "build", os.path.relpath(folder, BUILD), "sotl.ini")
-    new = os.path.join(folder, "sotl.ini")
-    if BUILD != os.path.join(REPO, "build") and os.path.exists(old) and not os.path.exists(new):
-        shutil.copyfile(old, new)
-        print(f"   settings copied from {old}")
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--iso", help="your Spec Ops: The Line disc image, or the folder of an already extracted disc "
@@ -208,12 +182,7 @@ def main():
     ap.add_argument("--debug", action="store_true", help="RelWithDebInfo build (debug symbols)")
     ap.add_argument("--llvm-mingw", help="(Linux) llvm-mingw folder, for the Windows build that runs under Proton")
     ap.add_argument("--host-xenonrecomp", help="(Linux) a XenonRecomp already built for this machine")
-    ap.add_argument("--title-update", nargs="?", const="", metavar="FILE",
-                    help="build the game with Title Update #1 (for the GAC Pack's missions) into build-tu1, next to the "
-                         "disc version. FILE: your title update package or a zip of it (only needed the first time)")
     args = ap.parse_args()
-    if args.title_update is not None:
-        use_title_update(args)
     if os.name != "nt":
         return main_linux(args)
 
@@ -260,7 +229,6 @@ def main():
 
     build_type = "RelWithDebInfo" if args.debug else "Release"
     configure = ["cmake", "-S", REPO, "-B", BUILD, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={build_type}",
-                 f"-DSOTL_TU1={'OFF' if args.title_update is None else 'ON'}",
                  f"-DCMAKE_C_COMPILER={cc}", f"-DCMAKE_CXX_COMPILER={cxx}"]
     jobs = ["-j", str(args.jobs)] if args.jobs else []
 
@@ -270,8 +238,7 @@ def main():
     step("Recompiling default.xex")
     fp = config_fingerprint()
     current = open(STAMP).read().strip() if os.path.exists(STAMP) else None
-    if (current != fp or not os.path.exists(os.path.join(GENERATED, "ppc_func_mapping.cpp"))
-            or (args.title_update is not None and not os.path.exists(TU_XEX))):
+    if current != fp or not os.path.exists(os.path.join(GENERATED, "ppc_func_mapping.cpp")):
         run(["cmake", "--build", BUILD, "--target", "recompile"] + jobs)
         with open(STAMP, "w") as f:
             f.write(fp)
@@ -286,7 +253,6 @@ def main():
     step("Building (the first build compiles ~250 MB of generated C++ and takes a while)")
     run(["cmake", "--build", BUILD] + jobs)
 
-    carry_settings(os.path.join(BUILD, "runtime"))
     exe = os.path.join(BUILD, "runtime", "SOTLRecomp.exe" if os.name == "nt" else "SOTLRecomp")
     print(f"\nDone: {exe}\nRun it from the repository folder; it writes sotl.log next to where you run it.")
 
@@ -381,7 +347,6 @@ def main_linux(args):
     win_build = os.path.join(BUILD, "windows")
     configure = ["cmake", "-S", REPO, "-B", win_build, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={build_type}",
                  f"-DCMAKE_TOOLCHAIN_FILE={os.path.join(REPO, 'cmake', 'mingw-cross.cmake')}",
-                 f"-DSOTL_TU1={'OFF' if args.title_update is None else 'ON'}",
                  f"-DLLVM_MINGW={mingw}", f"-DSOTL_HOST_XENONRECOMP={os.path.abspath(host_recomp)}"]
     step("Configuring the Windows build")
     run(configure)
@@ -389,8 +354,7 @@ def main_linux(args):
     step("Recompiling default.xex")
     fp = config_fingerprint()
     current = open(STAMP).read().strip() if os.path.exists(STAMP) else None
-    if (current != fp or not os.path.exists(os.path.join(GENERATED, "ppc_func_mapping.cpp"))
-            or (args.title_update is not None and not os.path.exists(TU_XEX))):
+    if current != fp or not os.path.exists(os.path.join(GENERATED, "ppc_func_mapping.cpp")):
         run(["cmake", "--build", win_build, "--target", "recompile"] + jobs)
         with open(STAMP, "w") as f:
             f.write(fp)
@@ -406,7 +370,6 @@ def main_linux(args):
     run(["cmake", "--build", win_build, "--target", "SOTLRecomp", "SOTLLauncher"] + jobs)
 
     out = os.path.join(win_build, "runtime")
-    carry_settings(out)
     print(f"\nDone: {os.path.join(out, 'SOTLLauncher.exe')}\n"
           "Add SOTLLauncher.exe to Steam (Games > Add a Non-Steam Game), then in its Properties > Compatibility\n"
           "tick \"Force the use of a specific Steam Play compatibility tool\" and pick Proton.")

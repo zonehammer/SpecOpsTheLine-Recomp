@@ -8,13 +8,10 @@
 //   2. clones (or updates) github.com/zonehammer/SpecOpsTheLine--Recompilerd into <folder>\sotl-recomp
 //      and checks out the latest release,
 //   3. runs tools\build.py --iso <ISO or folder> there (extract or copy, recompile, build),
-//      with the player's own Title Update #1 built in if they have it (extras.h; into
-//      build-tu1 rather than build), and unpacks their DLC,
 //   4. adds a desktop shortcut to the launcher, and if asked, deletes what only
 //      the build needed (launcher/maintenance.h) and the disc image.
 // Running it again updates and rebuilds (the disc is only needed the first time).
-// The launcher's Update button runs it as: SOTLSetup.exe --update <folder> --repo <name>
-// (with --extra <file> for a title update picked there).
+// The launcher's Update button runs it as: SOTLSetup.exe --update <folder>.
 //
 // Without a window, for scripted installs (nothing changes when these aren't given):
 //   --prepare --game=<ISO or extracted folder> --out <folder>
@@ -52,7 +49,6 @@
 #include <thread>
 #include <vector>
 
-#include "extras.h"
 #include "maintenance.h"
 #include "theme.h"
 
@@ -66,14 +62,11 @@ namespace
     enum
     {
         kIso = 100, kIsoBrowse, kDir, kDirBrowse, kInstall, kStatus, kProgress, kLog, kShortcut, kPlay,
-        kFromIso, kFromFolder, kCleanup, kDeleteIso, kDetails, kSourceGroup, kSourceNote, kFree,
-        kExtras, kExtrasAdd, kExtrasClear, kExtrasNote
+        kFromIso, kFromFolder, kCleanup, kDeleteIso, kDetails, kSourceGroup, kSourceNote, kFree
     };
 
     HWND s_window;
     HFONT s_font, s_titleFont;
-    std::wstring s_repoName = L"sotl-recomp";    // the source folder's name, in the install folder
-    std::vector<sotl::extras::File> s_extras;   // the player's title update and DLC files
     bool s_updateMode = false;          // --update: started by the launcher's Update button
     bool s_headless = false;            // --prepare: no window, progress lines on stdout
     HANDLE s_stdout = INVALID_HANDLE_VALUE;
@@ -464,23 +457,10 @@ namespace
 
     // ---- Shortcut ----
 
-    fs::path ShortcutPath()
-    {
-        wchar_t desktop[MAX_PATH];
-        return FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desktop))
-                   ? fs::path() : fs::path(desktop) / L"Spec Ops The Line Recompiled.lnk";
-    }
-
-    bool HasShortcut()
-    {
-        std::error_code ec;
-        return fs::exists(ShortcutPath(), ec);
-    }
-
     void MakeShortcut(const fs::path& target)
     {
-        const fs::path shortcut = ShortcutPath();
-        if (shortcut.empty())
+        wchar_t desktop[MAX_PATH];
+        if (FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desktop)))
             return;
         IShellLinkW* link = nullptr;
         if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
@@ -492,7 +472,7 @@ namespace
         IPersistFile* file = nullptr;
         if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&file))))
         {
-            file->Save(shortcut.c_str(), TRUE);
+            file->Save((fs::path(desktop) / L"Spec Ops The Line Recompiled.lnk").c_str(), TRUE);
             file->Release();
         }
         link->Release();
@@ -505,54 +485,11 @@ namespace
         fs::path source;        // ISO or extracted folder (only the first time)
         fs::path root;
         bool shortcut = true, cleanup = false, deleteIso = false;
-        std::vector<sotl::extras::File> extras;
     };
-
-    // Where the player's game is built: the title update's build once they have added one.
-    fs::path BuildDir(const fs::path& repo)
-    {
-        std::error_code ec;
-        const bool updated = fs::exists(repo / L"tools" / L"title_update.py", ec) &&
-                             fs::exists(repo / L"game" / L"title_update" / L"default.xexp", ec);
-        return repo / (updated ? L"build-tu1" : L"build");
-    }
 
     // --prepare: which version the build in a folder was made by (written once it
     // has finished; removed before a build starts).
-    fs::path BuiltMarker(const fs::path& repo) { return BuildDir(repo) / L"built-by-setup.txt"; }
-
-    // The player's Title Update, if they gave one (or did before), made ready for the
-    // build. False: build the disc's version.
-    bool PrepareTitleUpdate(const fs::path& repo, const std::vector<sotl::extras::File>& extras)
-    {
-        std::error_code ec;
-        const fs::path xexp = repo / L"game" / L"title_update" / L"default.xexp";
-        if (!fs::exists(repo / L"tools" / L"title_update.py", ec))
-            return false;   // a release from before it could be used
-        for (const auto& f : extras)
-        {
-            if (f.kind != sotl::extras::Kind::TitleUpdate)
-                continue;
-            Status(L"Checking the title update");
-            std::string said;
-            if (Run(L"python -u tools\\title_update.py " + Quote(f.path) + L" " + Quote(xexp), repo,
-                    [&](const std::string& line) { if (!line.empty()) said = line; }) == 0)
-                break;
-            if (fs::exists(xexp, ec))
-            {
-                Log(L"Keeping the title update that was set up before.");
-                break;
-            }
-            if (MessageBoxW(s_window,
-                            (L"That title update can't be used:\n\n" + Widen(said) +
-                             L"\n\nInstall the disc's version of the game instead? The GAC Pack's two missions don't work in it. You can "
-                             L"add the right title update later with the launcher.").c_str(),
-                            kTitle, MB_YESNO | MB_ICONWARNING) != IDYES)
-                Fail(L"The title update can't be used.");
-            break;
-        }
-        return fs::exists(xexp, ec);
-    }
+    fs::path BuiltMarker(const fs::path& repo) { return repo / L"build" / L"built-by-setup.txt"; }
 
     bool s_installOk = false;   // the last Install's result
 
@@ -568,14 +505,12 @@ namespace
             std::error_code ec;
             fs::create_directories(root, ec);
             if (!fs::is_directory(root, ec)) Fail(L"Couldn't create " + root.wstring());
-            // Somebody's own copy of the source: the log and tools go in its build folder.
-            const fs::path work = s_repoName == L"sotl-recomp" ? root : root / s_repoName / L"build";
             {
                 std::lock_guard lock(s_logLock);
-                s_logFile.open(work / "setup.log", std::ios::app);
+                s_logFile.open(root / "setup.log", std::ios::app);
             }
             Log(L"Spec Ops: The Line Recompiled Setup, installing to " + root.wstring());
-            fs::path repo = root / s_repoName;
+            fs::path repo = root / L"sotl-recomp";
             bool haveGame = fs::exists(repo / L"game" / L"extracted" / L"default.xex", ec);
             if (!haveGame && (iso.empty() || !fs::exists(iso, ec)))
                 Fail(L"Choose your Spec Ops: The Line disc image (.iso) or extracted disc folder first.");
@@ -595,7 +530,7 @@ namespace
             // 1. Tools
             Stage(0, 0.15);
             Status(L"Checking the tools");
-            fs::path tools = work / L"tools";
+            fs::path tools = root / L"tools";
             fs::create_directories(tools, ec);
             const Tool list[] = {
                 { L"Git", L"git.exe", [] { return LatestAsset("git-for-windows/git", "MinGit-[0-9.]+-64-bit\\.zip"); } },
@@ -648,15 +583,12 @@ namespace
                      Run(L"git -C " + Quote(repo) + L" pull --ff-only", root) != 0)
                 Log(L"(couldn't update - building the code as it is)");
 
-            // 3. Build, with the title update if there is one
+            // 3. Build
             Stage(0.2, 0.8);
-            const bool updated = PrepareTitleUpdate(repo, c.extras);
-            Log(updated ? L"Building the game with Title Update #1." : L"Building the disc's version of the game (no title update).");
             fs::remove(BuiltMarker(repo), ec);
             Status(L"Building (the first build takes 10-30 minutes)");
             std::wstring cmd = L"python -u tools\\build.py";
             if (!haveGame) cmd += L" --iso " + Quote(iso);
-            if (updated) cmd += L" --title-update";
             std::regex ninja("^\\[([0-9]+)/([0-9]+)\\]");
             std::regex percent("^\\s*([0-9]+)%");
             DWORD code = Run(cmd, repo, [&](const std::string& line) {
@@ -676,30 +608,17 @@ namespace
                      L"launcher, or a GitHub issue with setup.log attached, gets it looked at.");
 
             // 4. Done
-            const fs::path runtime = BuildDir(repo) / L"runtime";
-            s_installed = runtime / L"SOTLLauncher.exe";
+            s_installed = repo / L"build" / L"runtime" / L"SOTLLauncher.exe";
             if (!fs::exists(s_installed, ec)) Fail(L"The build finished but SOTLLauncher.exe isn't there.");
-            std::wstring dlc;
-            for (auto& f : c.extras)
-            {
-                if (f.kind != sotl::extras::Kind::Dlc)
-                    continue;
-                Status(L"Adding DLC: " + f.name);
-                const bool added = sotl::extras::AddDlc(f, repo / L"game" / (updated ? L"hdd_tu1" : L"hdd"));
-                Log(added ? L"DLC added: " + f.name : L"DLC not added: " + f.name + L": " + f.why);
-                dlc += added ? L"\n\nDLC added: " + f.name + L"." : L"\n\nDLC not added: " + f.name + L" (" + f.why + L").";
-            }
             if (s_headless)
             {
                 std::ofstream(BuiltMarker(repo)) << SOTL_VERSION << "\n";
                 Print(L"progress 1 Built");
             }
-            if (s_updateMode) c.shortcut = HasShortcut();   // the launcher's buttons add none, but keep it on the right build
             if (c.shortcut) MakeShortcut(s_installed);
             message = s_headless ? std::wstring(L"Spec Ops: The Line is built.")
                                  : L"Done. Start the game with the launcher" +
-                                       std::wstring(c.shortcut ? L" (\"Spec Ops: The Line Recompiled\" on the desktop)." : L".") +
-                                       (updated ? L"\n\nTitle Update #1 is built in." : L"") + dlc;
+                                       std::wstring(c.shortcut ? L" (\"Spec Ops: The Line Recompiled\" on the desktop)." : L".");
 
             // 5. Clean up, if asked.
             if (c.cleanup)
@@ -837,61 +756,6 @@ namespace
             SendMessageW(Item(kDeleteIso), BM_SETCHECK, BST_UNCHECKED, 0);
     }
 
-    // The Title Update and DLC box: what was added, or what it's for.
-    void UpdateExtras()
-    {
-        std::wstring list;
-        for (const auto& f : s_extras)
-            list += (list.empty() ? L"" : L", ") + f.name;
-        SetWindowTextW(Item(kExtras), list.empty() ? L"None" : list.c_str());
-        std::error_code ec;
-        const bool have = fs::exists(fs::path(Text(kDir)) / s_repoName / L"game" / L"title_update" / L"default.xexp", ec);
-        SetWindowTextW(Item(kExtrasNote), have
-                           ? L"The title update is already in this install. You can add DLC package files here."
-                           : L"Optional: your own package files. The GAC Pack's missions need the title update. You can add them later too.");
-        EnableWindow(Item(kExtrasClear), !s_busy && !s_extras.empty());
-    }
-
-    void AddExtra(const fs::path& path, std::wstring& problems)
-    {
-        sotl::extras::File f = sotl::extras::Identify(path);
-        if (f.kind == sotl::extras::Kind::Unusable)
-        {
-            problems += L"  \u2022 " + f.name + L": " + f.why + L"\n";
-            return;
-        }
-        // One title update; a file only once.
-        std::erase_if(s_extras, [&](const sotl::extras::File& old) {
-            return old.path == f.path || (f.kind == sotl::extras::Kind::TitleUpdate && old.kind == f.kind);
-        });
-        s_extras.push_back(f);
-    }
-
-    void BrowseExtras()
-    {
-        std::vector<wchar_t> buffer(32768, L'\0');
-        OPENFILENAMEW ofn{ sizeof(ofn) };
-        ofn.hwndOwner = s_window;
-        ofn.lpstrFilter = L"Title Update and DLC packages (all files)\0*.*\0";
-        ofn.lpstrFile = buffer.data();
-        ofn.nMaxFile = DWORD(buffer.size());
-        ofn.lpstrTitle = L"Your Spec Ops: The Line Title Update and DLC package files";
-        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_ALLOWMULTISELECT | OFN_EXPLORER | OFN_NOCHANGEDIR;
-        if (!GetOpenFileNameW(&ofn))
-            return;
-        // One file: its full path. Several: the folder, then each name.
-        std::wstring problems;
-        fs::path first = buffer.data();
-        const wchar_t* p = buffer.data() + wcslen(buffer.data()) + 1;
-        if (!*p)
-            AddExtra(first, problems);
-        for (; *p; p += wcslen(p) + 1)
-            AddExtra(first / p, problems);
-        UpdateExtras();
-        if (!problems.empty())
-            MessageBoxW(s_window, (L"Not added:\n" + problems).c_str(), kTitle, MB_ICONWARNING);
-    }
-
     // Free space on the install folder's drive.
     void UpdateFreeSpace()
     {
@@ -910,9 +774,8 @@ namespace
     void SetBusy(bool busy)
     {
         s_busy = busy;
-        for (int id : { kIso, kIsoBrowse, kDir, kDirBrowse, kShortcut, kFromIso, kFromFolder, kCleanup, kExtrasAdd })
+        for (int id : { kIso, kIsoBrowse, kDir, kDirBrowse, kShortcut, kFromIso, kFromFolder, kCleanup })
             EnableWindow(Item(id), !busy);
-        UpdateExtras();
         EnableWindow(Item(kDeleteIso), !busy && !FromFolder());
         SetWindowTextW(Item(kInstall), busy ? L"Cancel" : L"Install");
     }
@@ -920,7 +783,7 @@ namespace
     // The window, with or without the detailed log.
     void Layout()
     {
-        RECT r{ 0, 0, 640, s_showLog ? 742 : 504 };
+        RECT r{ 0, 0, 640, s_showLog ? 660 : 422 };
         AdjustWindowRect(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
         SetWindowPos(s_window, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
         ShowWindow(Item(kLog), s_showLog ? SW_SHOW : SW_HIDE);
@@ -978,7 +841,6 @@ namespace
                         kTitle, MB_YESNO | MB_ICONWARNING) != IDYES)
             return;
         auto checked = [](int id) { return SendMessageW(Item(id), BM_GETCHECK, 0, 0) == BST_CHECKED; };
-        c.extras = s_extras;
         c.shortcut = checked(kShortcut);
         c.cleanup = checked(kCleanup);
         c.deleteIso = checked(kDeleteIso) && !FromFolder();
@@ -1037,14 +899,12 @@ namespace
             switch (LOWORD(wp))
             {
             case kIsoBrowse: BrowseSource(); return 0;
-            case kDirBrowse: BrowseDir(); UpdateFreeSpace(); UpdateExtras(); return 0;
-            case kExtrasAdd: BrowseExtras(); return 0;
-            case kExtrasClear: s_extras.clear(); UpdateExtras(); return 0;
+            case kDirBrowse: BrowseDir(); UpdateFreeSpace(); return 0;
             case kFromIso:
             case kFromFolder: SetWindowTextW(Item(kIso), L""); UpdateSourceChoice(); return 0;
             case kDetails: s_showLog = !s_showLog; Layout(); return 0;
             case kDir:
-                if (HIWORD(wp) == EN_KILLFOCUS) UpdateFreeSpace(), UpdateExtras();
+                if (HIWORD(wp) == EN_KILLFOCUS) UpdateFreeSpace();
                 return 0;
             case kInstall: StartOrCancel(); return 0;
             case kPlay: Play(); return 0;
@@ -1152,7 +1012,7 @@ namespace
             s_stdout = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     }
 
-    fs::path BuiltGame(const fs::path& root) { return BuildDir(root / s_repoName) / L"runtime" / L"SOTLRecomp.exe"; }
+    fs::path BuiltGame(const fs::path& root) { return root / L"sotl-recomp" / L"build" / L"runtime" / L"SOTLRecomp.exe"; }
 
     // --prepare --game=<copy> --out <folder>
     int PrepareHeadless(const fs::path& game, const fs::path& root)
@@ -1165,7 +1025,7 @@ namespace
             return 1;
         }
         std::error_code ec;
-        fs::path repo = root / s_repoName;
+        fs::path repo = root / L"sotl-recomp";
         if (fs::exists(repo / L"game" / L"extracted" / L"default.xex", ec) && fs::exists(BuiltGame(root), ec))
         {
             std::ifstream marker(BuiltMarker(repo));
@@ -1280,13 +1140,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     for (int i = 1; i + 1 < argc; i++)
         if (std::wstring(argv[i]) == L"--update")
             updateRoot = argv[i + 1];
-        else if (std::wstring(argv[i]) == L"--repo" && argv[i + 1][0])
-            s_repoName = argv[i + 1];
-        else if (std::wstring(argv[i]) == L"--extra")
-        {
-            std::wstring problems;
-            AddExtra(argv[i + 1], problems);
-        }
     LocalFree(argv);
     s_updateMode = !updateRoot.empty();
 
@@ -1320,42 +1173,34 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     Make(L"BUTTON", L"Browse...", WS_TABSTOP, 524, 121, 88, 25, kIsoBrowse);
     sotl::theme::SetDim(Make(L"STATIC", L"", 0, 28, 150, 588, 18, kSourceNote));
 
-    // The title update and DLC
-    Make(L"BUTTON", L"Title update and DLC", BS_GROUPBOX, 12, 182, 616, 74, 0);
-    Make(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | ES_READONLY, 28, 204, 390, 23, kExtras);
-    Make(L"BUTTON", L"Add...", WS_TABSTOP, 426, 203, 90, 25, kExtrasAdd);
-    Make(L"BUTTON", L"Clear", WS_TABSTOP, 524, 203, 88, 25, kExtrasClear);
-    sotl::theme::SetDim(Make(L"STATIC", L"", 0, 28, 232, 588, 18, kExtrasNote));
-
     // 2. Where
-    Make(L"BUTTON", L"Install folder", BS_GROUPBOX, 12, 264, 616, 74, 0);
+    Make(L"BUTTON", L"Install folder", BS_GROUPBOX, 12, 182, 616, 74, 0);
     Make(L"EDIT", (s_updateMode ? updateRoot : DefaultFolder()).c_str(), WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, 28,
-         286, 488, 23, kDir);
-    Make(L"BUTTON", L"Browse...", WS_TABSTOP, 524, 285, 88, 25, kDirBrowse);
-    sotl::theme::SetDim(Make(L"STATIC", L"", 0, 28, 314, 588, 18, kFree));
+         204, 488, 23, kDir);
+    Make(L"BUTTON", L"Browse...", WS_TABSTOP, 524, 203, 88, 25, kDirBrowse);
+    sotl::theme::SetDim(Make(L"STATIC", L"", 0, 28, 232, 588, 18, kFree));
 
     // 3. Options
-    Make(L"BUTTON", L"When it's done", BS_GROUPBOX, 12, 346, 616, 86, 0);
-    HWND sc = Make(L"BUTTON", L"Add a desktop shortcut to the launcher", BS_AUTOCHECKBOX | WS_TABSTOP, 28, 366, 580, 20, kShortcut);
+    Make(L"BUTTON", L"When it's done", BS_GROUPBOX, 12, 264, 616, 86, 0);
+    HWND sc = Make(L"BUTTON", L"Add a desktop shortcut to the launcher", BS_AUTOCHECKBOX | WS_TABSTOP, 28, 284, 580, 20, kShortcut);
     SendMessageW(sc, BM_SETCHECK, BST_CHECKED, 0);
     Make(L"BUTTON",
-         L"Free up space: delete the build tools and leftovers (2-4 GB; the next update downloads them again)",
-         BS_AUTOCHECKBOX | WS_TABSTOP, 28, 386, 590, 20, kCleanup);
+         L"Free up space: delete the build tools and leftovers (2-4 GB; the next update gets them again and takes longer)",
+         BS_AUTOCHECKBOX | WS_TABSTOP, 28, 304, 590, 20, kCleanup);
     Make(L"BUTTON", L"Delete the disc image once it's extracted (the game doesn't need it)",
-         BS_AUTOCHECKBOX | WS_TABSTOP, 28, 406, 580, 20, kDeleteIso);
+         BS_AUTOCHECKBOX | WS_TABSTOP, 28, 324, 580, 20, kDeleteIso);
 
     // Progress and buttons
-    Make(L"STATIC", L"Ready.", SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS, 12, 446, 410, 20, kStatus);
-    Make(L"BUTTON", L"Play", WS_TABSTOP, 434, 441, 90, 28, kPlay);
+    Make(L"STATIC", L"Ready.", SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS, 12, 364, 410, 20, kStatus);
+    Make(L"BUTTON", L"Play", WS_TABSTOP, 434, 359, 90, 28, kPlay);
     ShowWindow(Item(kPlay), SW_HIDE);
-    sotl::theme::SetPrimary(Make(L"BUTTON", L"Install", BS_DEFPUSHBUTTON | WS_TABSTOP, 530, 441, 98, 28, kInstall));
-    Make(PROGRESS_CLASSW, L"", 0, 12, 476, 504, 16, kProgress);
-    Make(L"BUTTON", L"Show details", WS_TABSTOP, 524, 472, 104, 24, kDetails);
-    Make(L"EDIT", L"", WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 12, 504, 616, 228, kLog);
+    sotl::theme::SetPrimary(Make(L"BUTTON", L"Install", BS_DEFPUSHBUTTON | WS_TABSTOP, 530, 359, 98, 28, kInstall));
+    Make(PROGRESS_CLASSW, L"", 0, 12, 394, 504, 16, kProgress);
+    Make(L"BUTTON", L"Show details", WS_TABSTOP, 524, 390, 104, 24, kDetails);
+    Make(L"EDIT", L"", WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 12, 422, 616, 228, kLog);
     SendMessageW(Item(kLog), EM_SETLIMITTEXT, 0, 0);
     UpdateSourceChoice();
     UpdateFreeSpace();
-    UpdateExtras();
     Layout();
     RECT wr;
     GetWindowRect(s_window, &wr);
@@ -1364,7 +1209,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
 
     // Already installed there: offer an update (no disc needed).
     std::error_code ec;
-    fs::path existing = fs::path(Text(kDir)) / s_repoName;
+    fs::path existing = fs::path(Text(kDir)) / L"sotl-recomp";
     if (fs::exists(existing / L"game" / L"extracted" / L"default.xex", ec))
     {
         SetWindowTextW(Item(kInstall), L"Update");

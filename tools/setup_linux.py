@@ -136,8 +136,6 @@ def main():
     ap.add_argument("--iso", help="your Spec Ops: The Line disc image (only needed the first time)")
     ap.add_argument("--dir", default=os.path.expanduser("~/sotl-recomp"), help="install folder (default ~/sotl-recomp)")
     ap.add_argument("--branch", help="build this branch / tag instead of the latest release")
-    ap.add_argument("--title-update", metavar="FILE",
-                    help="your copy of Title Update #1, for the GAC Pack's missions (only needed the first time)")
     args = ap.parse_args()
     if platform.machine() not in ("x86_64", "AMD64"):
         sys.exit("Spec Ops: The Line Recompiled needs an x86-64 PC.")
@@ -207,14 +205,10 @@ def main():
     cmd = [sys.executable, os.path.join(repo, "tools", "build.py")]
     if args.iso:
         cmd += ["--iso", os.path.abspath(args.iso)]
-    # Once a title update has been added, later runs build with it too.
-    updated = args.title_update or os.path.exists(os.path.join(repo, "game", "title_update", "default.xexp"))
-    if updated:
-        cmd += ["--title-update"] + ([os.path.abspath(args.title_update)] if args.title_update else [])
     if run(cmd, cwd=repo, env=env) != 0:
         sys.exit("The build failed; the output above says why.")
 
-    launcher = os.path.join(repo, "build-tu1" if updated else "build", "windows", "runtime", "SOTLLauncher.exe")
+    launcher = os.path.join(repo, "build", "windows", "runtime", "SOTLLauncher.exe")
     print(f"""
 Done. To play:
   1. Steam > Games > Add a Non-Steam Game to My Library > Browse, and pick

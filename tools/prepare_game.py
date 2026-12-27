@@ -30,7 +30,7 @@ def copy_folder(src):
     src = find_xex_folder(os.path.abspath(src))
     if not src:
         sys.exit("No default.xex in that folder (or one or two levels below it). Choose the folder of your "
-                 "extracted Spec Ops: The Line disc: the one with default.xex and DATA")
+                 "extracted Spec Ops: The Line disc: the one with default.xex and SRGame")
     if os.path.abspath(src) == os.path.abspath(OUT):
         print("   already in place")
         return
@@ -55,7 +55,7 @@ def copy_folder(src):
         done += n
         print(f"\r  {done * 100 // max(total, 1):3d}%  {rel[:60]:60}", end="", flush=True)
     print()
-    for want in ("DATA",):
+    for want in ("SRGame",):
         if not os.path.isdir(os.path.join(OUT, want)):
             print(f"WARNING: there's no {want} folder: the extracted disc may be incomplete.")
 

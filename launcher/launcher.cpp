@@ -12,7 +12,7 @@
 #include "maintenance.h"
 #include "theme.h"
 #include "menu_ui.h"
-#include "extras.h"
+#include "stfs.h"
 #include <windows.h>
 #include <commdlg.h>
 #include <shlobj.h>
@@ -795,21 +795,22 @@ namespace
         return sotl::ui::PickFrom(s_window, list, sotl::ui::BelowValue(Item(buttonId)), TPM_LEFTALIGN);
     }
 
-    // ---- DLC and the title update (extras.h) ----
-    void RunSetup(const std::wstring& arguments);
-    bool CanRunSetup();
+    // ---- DLC ----
+    // Downloadable content goes in game\hdd\content\54540843\00000002, one folder
+    // per package (named as the package file), with its name for the game's
+    // menus beside it (<folder>.name, UTF-16). The game lists that folder when it
+    // starts. Packages (LIVE / PIRS / CON files) are unpacked there (stfs.h).
+    fs::path DlcFolder() { return s_hddDir / L"content" / L"54540843" / L"00000002"; }
 
-    // DLC packages are unpacked for the game to find when it starts. The title update
-    // is built into the game, so Setup rebuilds it with that.
     void AddDlc()
     {
         std::vector<wchar_t> buffer(32768, L'\0');
         OPENFILENAMEW ofn{ sizeof(ofn) };
         ofn.hwndOwner = s_window;
-        ofn.lpstrFilter = L"DLC packages and the title update (all files)\0*.*\0";
+        ofn.lpstrFilter = L"DLC packages (all files)\0*.*\0";
         ofn.lpstrFile = buffer.data();
         ofn.nMaxFile = DWORD(buffer.size());
-        ofn.lpstrTitle = L"Your Spec Ops: The Line DLC packages or title update";
+        ofn.lpstrTitle = L"Your Spec Ops: The Line DLC packages (from your console's Content folder)";
         ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_ALLOWMULTISELECT | OFN_EXPLORER;
         if (!GetOpenFileNameW(&ofn))
             return;
@@ -823,41 +824,56 @@ namespace
 
         SetCursor(LoadCursorW(nullptr, IDC_WAIT));
         std::wstring added, problems;
-        fs::path titleUpdate;
-        for (const fs::path& path : files)
+        std::error_code ec;
+        for (const fs::path& file : files)
         {
-            sotl::extras::File file = sotl::extras::Identify(path);
-            if (file.kind == sotl::extras::Kind::Dlc && sotl::extras::AddDlc(file, s_hddDir))
+            sotl::stfs::Reader package(file);
+            std::wstring name = file.filename().wstring();
+            std::string why;
+            if (!package.Ok())
+                why = package.Info().error;
+            else if (package.Info().titleId != 0x54540843)
             {
-                added += L"  \u2022 " + file.name + L"\n";
-                continue;
+                char text[96];
+                std::snprintf(text, sizeof text, "it's for another game (title ID %08X)", package.Info().titleId);
+                why = text;
             }
-            if (file.kind == sotl::extras::Kind::TitleUpdate)
+            else if (package.Info().contentType == 0x000B0000)
+                why = "it's a title update, which the recomp can't use (it's built from the disc's version)";
+            else if (package.Info().contentType != 0x00000002)
             {
-                titleUpdate = path;
-                continue;
+                char text[96];
+                std::snprintf(text, sizeof text, "it isn't DLC (content type %08X)", package.Info().contentType);
+                why = text;
             }
-            problems += L"  \u2022 " + file.name + L": " + file.why + L"\n";
+            if (why.empty())
+            {
+                fs::path to = DlcFolder() / file.filename();
+                fs::remove_all(to, ec);
+                if (package.ExtractTo(to))
+                {
+                    std::u16string shown = package.Info().displayName;
+                    std::ofstream nameFile(DlcFolder() / (file.filename().wstring() + L".name"), std::ios::binary);
+                    for (char16_t c : shown)
+                        nameFile.put(char(c & 0xFF)).put(char(c >> 8));
+                    std::wstring title(shown.begin(), shown.end());
+                    added += L"  \u2022 " + (title.empty() ? name : title) + L"\n";
+                    continue;
+                }
+                why = package.Info().error;
+                fs::remove_all(to, ec);
+            }
+            problems += L"  \u2022 " + name + L": " + std::wstring(why.begin(), why.end()) + L"\n";
         }
         SetCursor(LoadCursorW(nullptr, IDC_ARROW));
         std::wstring text;
         if (!added.empty())
             text += L"Added:\n" + added + L"\nStart the game (or restart it) to use it.";
-        if (!added.empty() && titleUpdate.empty())
-            text += L"\n\nThe GAC Pack's two missions also need the game's title update: add your copy of it here too.";
         if (!problems.empty())
             text += std::wstring(text.empty() ? L"" : L"\n\n") + L"Not added:\n" + problems;
-        if (!text.empty())
-            MessageBoxW(s_window, text.c_str(), L"Spec Ops: The Line Launcher - DLC", added.empty() ? MB_ICONWARNING : MB_ICONINFORMATION);
-        if (!titleUpdate.empty() && CanRunSetup() &&
-            MessageBoxW(s_window,
-                        L"Rebuild the game with this title update?\n\nThe GAC Pack's missions (Assault on the 87th Precinct "
-                        L"and Riot Control) need it. The launcher closes, Setup checks the file, gets the latest version and "
-                        L"builds it (10-30 minutes), then the launcher opens again. Your saves, DLC and settings are copied "
-                        L"over, and the originals stay as they are. Close the game first.",
-                        L"Spec Ops: The Line Launcher - Title update", MB_YESNO | MB_ICONQUESTION) == IDYES)
-            RunSetup(L" --extra \"" + titleUpdate.wstring() + L"\"");
+        MessageBoxW(s_window, text.c_str(), L"Spec Ops: The Line Launcher - DLC", added.empty() ? MB_ICONWARNING : MB_ICONINFORMATION);
     }
+
 
     void OpenSaves()
     {
@@ -946,8 +962,10 @@ namespace
 
     std::atomic<bool> s_updateAvailable{ false };
 
-    // Whether this folder is one Setup can update; says so if it isn't.
-    bool CanRunSetup()
+    // Update now: Setup (built with the launcher) updates the source to the
+    // latest release and rebuilds. It runs from a copy, since the build replaces
+    // the programs in this folder, and the launcher closes so its exe can be replaced.
+    void UpdateNow()
     {
         fs::path repo = s_dir.parent_path().parent_path();   // <repo>\build\runtime
         fs::path setup = s_dir / L"SOTLSetup.exe";
@@ -960,31 +978,14 @@ namespace
                         L"Spec Ops: The Line Launcher", MB_ICONINFORMATION);
             ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/SpecOpsTheLine--Recompilerd/releases/latest", nullptr,
                           nullptr, SW_SHOWNORMAL);
-            return false;
-        }
-        return true;
-    }
-
-    void UpdateNow()
-    {
-        if (!CanRunSetup())
             return;
+        }
         if (MessageBoxW(s_window,
                         L"Update to the latest version?\n\nThe launcher closes, Setup downloads the new code and "
                         L"rebuilds (a few minutes, longer if the tools have to be downloaded again), then the launcher "
                         L"opens again. Your saves and settings stay. Close the game first.",
                         L"Spec Ops: The Line Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
-        RunSetup(L"");
-    }
-
-    // Setup (built with the launcher) updates the source to the latest release and
-    // rebuilds. It runs from a copy, since the build replaces the programs in this
-    // folder, and the launcher closes so its exe can be replaced.
-    void RunSetup(const std::wstring& arguments)
-    {
-        std::error_code ec;
-        const fs::path repo = s_dir.parent_path().parent_path(), setup = s_dir / L"SOTLSetup.exe";
         SaveSettings();
         wchar_t tmp[MAX_PATH];
         GetTempPathW(MAX_PATH, tmp);
@@ -993,7 +994,7 @@ namespace
         std::wstring root = repo.parent_path().wstring();
         if (root.ends_with(L'\\'))   // "H:\" would swallow the closing quote
             root += L'\\';
-        std::wstring cmd = L"\"" + copy.wstring() + L"\" --update \"" + root + L"\" --repo \"" + repo.filename().wstring() + L"\"" + arguments;
+        std::wstring cmd = L"\"" + copy.wstring() + L"\" --update \"" + root + L"\" --repo \"" + repo.filename().wstring() + L"\"";
         STARTUPINFOW si{ sizeof(si) };
         PROCESS_INFORMATION pi{};
         if (ec || !CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, tmp, &si, &pi))
@@ -1424,7 +1425,7 @@ namespace
               L"Each start copies the saves and achievements to game\\hdd\\save-backups; the last 10 are kept.");
         Button(kSaves, L"Saves", L"Manage", L"Open the saves folder, back your saves up, or import them from a backup, Xenia or another PC.");
         Button(kClearShaders, L"Clean up", L"Choose", L"Free up disk space, or clear the shader cache.");
-        Button(kAddDlc, L"DLC and title update", L"Add", L"Your own DLC packages and title update. The GAC Pack's missions need the title update.");
+        Button(kAddDlc, L"DLC", L"Add", L"Installs your own downloadable content, from the package files on your console's drive.");
 
         AddSection(L"Display", L"Window, resolution, field of view and V-Sync.");
         FillMonitors(AddRow(Kind::List, kMonitor, L"Monitor", L"The screen the game opens on."), ini.GetString("monitor", ""));
@@ -1664,8 +1665,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     s_iniPath = s_dir / "sotl.ini";
     s_gameDir = FindGame();
     sotl::gameart::Disc() = s_gameDir;   // the game's own letters
-    const char* hdd = "hdd";   // the title update build keeps its own (main.cpp)
-    s_hddDir = s_gameDir.empty() ? s_dir / "game" / hdd : s_gameDir.parent_path() / hdd;
+    s_hddDir = s_gameDir.empty() ? s_dir / "game" / "hdd" : s_gameDir.parent_path() / "hdd";
     // First start (no sotl.ini yet): resolution and anti-aliasing to suit the
     // graphics card, rather than the same for every PC.
     std::wstring firstStartNote;

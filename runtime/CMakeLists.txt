@@ -73,7 +73,7 @@ if(WIN32)
     # The game's icon (launcher/game.ico): the exe and its window (Xenia loads MAINICON).
     target_sources(SOTLRecomp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/sotlrecomp.rc)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/sotlrecomp.rc PROPERTIES
-                                OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/game.ico;${CMAKE_SOURCE_DIR}/launcher/versioninfo.rc")
+                                OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/game.ico;${CMAKE_SOURCE_DIR}/launcher/versioninfo.rc;${CMAKE_BINARY_DIR}/generated_include/sotl_version_rc.h")
 endif()
 # XenonUtils headers come via the XenonUtils link (after SOTLPPC, so the generated
 # ppc_context.h wins over the template of the same name).

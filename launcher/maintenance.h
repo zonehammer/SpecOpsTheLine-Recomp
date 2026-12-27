@@ -47,15 +47,13 @@ namespace sotl::maintenance
     }
 
     // Build leftovers in a source folder: object files, libraries, precompiled
-    // headers and the link map under build\ (and build-tu1\), and the generated C++.
+    // headers and the link map under build\, and the generated C++.
     inline Part Leftovers(const fs::path& repo)
     {
         Part part{ L"Build leftovers (object files, libraries, generated C++)" };
         std::error_code ec;
-        for (const fs::path& build : { repo / L"build", repo / L"build-tu1" })   // the disc's version, the title update's
-        {
-            if (!fs::is_directory(build, ec))
-                continue;
+        fs::path build = repo / L"build";
+        if (fs::is_directory(build, ec))
             for (fs::recursive_directory_iterator it(build, fs::directory_options::skip_permission_denied, ec), end;
                  it != end; it.increment(ec))
             {
@@ -69,11 +67,9 @@ namespace sotl::maintenance
                     part.paths.push_back(p);
                 }
             }
-        }
-        for (const fs::path& generated : { repo / L"generated" / L"ppc", repo / L"generated" / L"ppc_tu1" })
+        fs::path generated = repo / L"generated" / L"ppc";
+        if (fs::is_directory(generated, ec))
         {
-            if (!fs::is_directory(generated, ec))
-                continue;
             part.bytes += SizeOf(generated);
             part.paths.push_back(generated);
         }
