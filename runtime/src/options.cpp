@@ -287,6 +287,9 @@ namespace sotl::options
         std::fprintf(f, "one_hit_kills = %d\ninfinite_ammo = %d\ninfinite_focus = %d\n", s_oneHitKills.load(), s_infiniteAmmo.load(), s_infiniteGauge.load());
 #endif
 #if GAME_SOTL
+        std::fprintf(f, "# bloom, motion_strength, dof_strength, colour_strength, shake_strength: how strong the game's own glow, motion blur, distance blur,\n# colour effects and camera shake are, 0 to 100 (100 = as designed)\n");
+        std::fprintf(f, "bloom = %d\nmotion_strength = %d\ndof_strength = %d\ncolour_strength = %d\nshake_strength = %d\n", s_bloom.load(), s_motionStrength.load(),
+                     s_dofStrength.load(), s_colourStrength.load(), s_shakeStrength.load());
         std::fprintf(f, "# cheats (work at once): god_mode = no damage, squad_god = none for Lugo and Adams either, one_hit_kills,\n# infinite_ammo = never reload or run out, unlock_chapters = every chapter in Select Chapter (stays in the save)\n");
         std::fprintf(f, "squad_god = %d\none_hit_kills = %d\ninfinite_ammo = %d\nunlock_chapters = %d\n", s_squadGod.load(), s_oneHitKills.load(), s_infiniteAmmo.load(), s_unlockChapters.load());
 #endif
