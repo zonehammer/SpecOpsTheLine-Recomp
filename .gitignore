@@ -1,0 +1,39 @@
+# ---- Game data: NEVER commit anything derived from the disc ----
+/game/*
+!/game/README.md
+/generated/*
+!/generated/README.md
+*.iso
+# The originals of the pictures; the ones in use are copied to launcher/ and docs/
+/Artwork/
+/Icons/
+*.7z
+*.xex
+*.xexp
+*.pe
+
+# ---- Build output ----
+/build*/
+/out/
+/.vs/
+/.vscode/
+*.log
+__pycache__/
+/frames/
+/sotl.ini
+/profile.txt
+
+# ---- Packaged builds (contain code translated from the game) ----
+/dist/
+/shaders/
+
+# Your own launcher icon instead of the project's (launcher/game.ico)
+/launcher/launcher.ico
+/sotl_image.bin
+/soak/
+
+# Fetched by tools/fetch_deps.py
+/thirdparty/SDL2/
+# Title updates and other packages of the game
+*.zip
+*.xexp
