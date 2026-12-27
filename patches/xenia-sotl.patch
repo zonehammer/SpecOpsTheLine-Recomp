@@ -7229,8 +7229,8 @@ index b96c200b9..0f73aca81 100644
 +       // tiled: an untiled one is a picture from the disc).
 +       (key.format == xenos::TextureFormat::k_8_8_8_8 &&
 +        (!key.tiled || (key.GetWidth() <= 128 && key.GetHeight() <= 64) ||
-+         // Spec Ops: The Line's button sheet.
-+         (key.GetWidth() == 1024 && key.GetHeight() == 1024))) ||
++         // Spec Ops: The Line's two sheets of buttons.
++         (key.GetWidth() == 256 && key.GetHeight() == 256))) ||
 +       // Its font pages.
 +       (key.format == xenos::TextureFormat::k_8 && key.tiled &&
 +        key.GetWidth() == 1024 && key.GetHeight() > 1024))) {

@@ -30,9 +30,8 @@
 #if GAME_QT
 #include "qt_pad_picture.h"
 #endif
-#if GAME_DTR
+#if GAME_SOTL
 #include "sotl_prompt_icons.h"
-#include "sotl_words.h"
 #endif
 
 #include <algorithm>
@@ -302,7 +301,7 @@ namespace sotl::prompts
         bool LinearBlocks(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
                           const uint8_t* data, std::vector<uint8_t>& lin, uint64_t& hash)
         {
-            if (data && tiled && format == 6 && w <= 128 && h <= 64)   // k_8_8_8_8: bytes B G R A
+            if (data && tiled && format == 6 && ((w <= 128 && h <= 64) || (GAME_SOTL && w == 256 && h == 256)))   // k_8_8_8_8: bytes B G R A
             {
                 uint32_t pitchTexels = (w + 31) & ~31u;
                 lin.resize(size_t(w) * h * 4);
@@ -711,36 +710,10 @@ namespace sotl::prompts
 #endif
 
 
-#if GAME_DTR
-    // DXT3: DXT5's colours, sixteen steps of transparency written out.
-    void DecodeDxt3(const uint8_t* lin, int w, int h, sotl::prompt_art::Rgba* px)
-    {
-        std::vector<uint8_t> colours(size_t(w / 4) * (h / 4) * 8);
-        for (size_t i = 0; i < colours.size() / 8; i++)
-            std::memcpy(&colours[i * 8], lin + i * 16 + 8, 8);
-        for (size_t i = 0; i < colours.size() / 8; i++)   // (never the mode with a hole)
-        {
-            uint8_t* c = &colours[i * 8];
-            if ((c[0] | c[1] << 8) <= (c[2] | c[3] << 8))
-            {
-                std::swap(c[0], c[2]), std::swap(c[1], c[3]);
-                for (int k = 4; k < 8; k++)
-                    c[k] ^= 0x55;
-                if (c[0] == c[2] && c[1] == c[3])
-                    c[4] = c[5] = c[6] = c[7] = 0;
-            }
-        }
-        sotl::prompt_art::DecodeDxt1(colours.data(), w, h, px);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                const uint8_t* b = lin + (size_t(y / 4) * (w / 4) + x / 4) * 16 + (y % 4) * 2 + (x % 4) / 2;
-                px[size_t(y) * w + x].a = uint8_t((x % 2 ? *b >> 4 : *b & 15) * 17);
-            }
-    }
+#if GAME_SOTL
     namespace
     {
-        // What a pad button is on the keyboard / mouse .
+        // What a pad button is on the keyboard / mouse.
         bool IconKey(const char* id, sotl::prompt_art::Label& label)
         {
             using sotl::prompt_art::Symbol;
@@ -767,66 +740,44 @@ namespace sotl::prompts
         }
     }
 
-    // What Start is called ("Press START").
-    std::string StartName()
-    {
-        const Art art = WantedArt();
-        if (art != Art::Keyboard)
-            return art == Art::PlayStation ? "OPTIONS" : "START";
-        sotl::prompt_art::Label l;
-        if (!IconKey("START", l))
-            return "START";
-        if (l.kind == sotl::prompt_art::Label::Kind::Mouse)
-            return "MOUSE " + std::to_string(l.mouseButton + 1);
-        // The pictures' short names in full.
-        static const struct { const char *shown, *full; } kFull[] = {
-            { "ENT", "ENTER" }, { "SPC", "SPACE" }, { "SHFT", "SHIFT" }, { "BKSP", "BACKSPACE" }, { "DEL", "DELETE" }, { "INS", "INSERT" },
-            { "CAPS", "CAPS LOCK" }, { "PGUP", "PAGE UP" }, { "PGDN", "PAGE DOWN" }, { "ESCA", "ESC" }, { "<", "LEFT" }, { ">", "RIGHT" }, { "^", "UP" }, { "v", "DOWN" },
-        };
-        for (auto& f : kFull)
-            if (l.text == f.shown)
-                return f.full;
-        return l.text;
-    }
-
-    // Spec Ops: The Line's button pictures (sotl_prompt_icons.h), at 2 to 4 times their size.
+    // The two pictures with the game's buttons (sotl_prompt_icons.h), at 2 to 4 times their size.
     bool ButtonTexture(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
                        const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
     {
+        using namespace sotl::icons;
         static const bool s_off = std::getenv("SOTL_NO_HD_TEXTURES") != nullptr;
-        if (s_off || format != 19 || !data || w < 32 || w > 128 || h < 32 || h > 128)
+        if (s_off || format != 6 || !data || w != uint32_t(kSide) || h != uint32_t(kSide))
             return false;
         std::vector<uint8_t> lin;
         uint64_t hash;
         if (!LinearBlocks(format, w, h, tiled, endian, pitch, data, lin, hash))
             return false;
-        const sotl::icons::Button* button = sotl::icons::Find(w, h, hash);
+        const Sheet sheet = hash == 0xE7B2B5F9D1787E98ull ? Sheet::Menu : hash == 0x3788E910A3A77366ull ? Sheet::Hud : Sheet::None;
         if (!rgba)
         {
             // Whichever style is chosen now, so another can be chosen later.
-            if (!button)
+            if (sheet == Sheet::None)
                 return false;
-            scale = uint32_t(std::clamp(sotl::options::RunningResolutionScale(), 2, 4));
+            scale = uint32_t(std::clamp(sotl::options::RunningResolutionScale() + 1, 2, 4));
             return true;
         }
+        std::vector<sotl::prompt_art::Rgba> px(size_t(w) * h);
+        for (size_t i = 0; i < px.size(); i++)
+            px[i] = { lin[i * 4 + 2], lin[i * 4 + 1], lin[i * 4], lin[i * 4 + 3] };
         const Art art = WantedArt();
-        const auto style = art == Art::Xbox ? sotl::icons::Style::Xbox : art == Art::PlayStation ? sotl::icons::Style::PlayStation : sotl::icons::Style::Keyboard;
-        if (button)
-            *rgba = std::move(sotl::icons::Draw(*button, style, int(scale), IconKey).px);
-        if (!button || rgba->empty())   // something else at that address now, or it stays as it is
-        {
-            std::vector<sotl::prompt_art::Rgba> px(size_t(w) * h);
-            DecodeDxt3(lin.data(), int(w), int(h), px.data());
-            *rgba = std::move(sotl::icons::Enlarge(px, int(w), int(h), int(scale)).px);
-            return true;
-        }
+        const Style style = art == Art::Xbox ? Style::Xbox : art == Art::PlayStation ? Style::PlayStation : Style::Keyboard;
+        // Sheet::None: something else is at that address now; it is only made larger.
+        *rgba = std::move(DrawSheet(sheet, style, int(scale), px, IconKey).px);
+        for (size_t i = 0; i + 3 < rgba->size(); i += 4)   // the fetch swizzle expects the guest's order, B G R A
+            std::swap((*rgba)[i], (*rgba)[i + 2]);
         static const char* kArt[] = { "Xbox", "PlayStation", "keyboard / mouse" };
-        sotl::Log("Prompts: %s - %s", button->pad, kArt[int(art)]);
+        if (sheet != Sheet::None)
+            sotl::Log("Prompts: buttons %s - %s", sheet == Sheet::Menu ? "in the menus" : "in play", kArt[int(art)]);
         return true;
     }
 #endif
 
-#if GAME_DTR
+#if GAME_SOTL
     // SOTL_DUMP_ICONS=<folder>: every small picture once, as <format>_<w>x<h>_<hash>.tga.
     void DumpIcon(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch, const uint8_t* data)
     {
@@ -861,8 +812,6 @@ namespace sotl::prompts
             sotl::prompt_art::DecodeDxt1(lin.data(), int(w), int(h), px.data());
         else if (format == 20)
             sotl::prompt_art::DecodeDxt5(lin.data(), int(w), int(h), px.data());
-        else if (format == 19)
-            DecodeDxt3(lin.data(), int(w), int(h), px.data());
         else
             return;
         char name[300];
@@ -883,7 +832,7 @@ namespace sotl::prompts
     bool ReplaceTexture(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
                         const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
     {
-#if GAME_DTR
+#if GAME_SOTL
         DumpIcon(format, w, h, tiled, endian, pitch, data);
         return ButtonTexture(format, w, h, tiled, endian, pitch, data, scale, rgba);
 #endif
@@ -1217,9 +1166,6 @@ namespace sotl::prompts
         if (!was.empty())
             sotl::renderer::RecheckTextures();
         was = now;
-#if GAME_DTR
-        sotl::words::SetStart(sotl::g_mem.base, StartName());
-#endif
     }
 }
 #endif
