@@ -176,6 +176,7 @@ for x64, then run on a small runtime that plays the part of the console.
 
 ## Credits
 
+- **Jeffers** on Discord: the artwork and icons.
 - [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) (hedge-dev): the recompiler.
 - [Xenia Canary](https://github.com/xenia-canary/xenia-canary): the resolve readback /
   downscale and the reference for host occlusion queries.
@@ -204,6 +205,6 @@ It is built on the runtime, launcher and tools of the earlier recomps:
 
 The project's own code is released under the [MIT licence](LICENSE); the third-party projects keep their own
 licences. It contains no game code or assets, and the icon, launcher background and banner aren't taken from the
-game's files (they are AI-generated); the screenshots show the running game. It is intended for people who own a legitimate copy of Spec Ops: The Line. It is not
+game's files (see Credits); the screenshots show the running game. It is intended for people who own a legitimate copy of Spec Ops: The Line. It is not
 affiliated with or endorsed by the game's developer or publisher. Spec Ops: The Line is a trademark of its
 respective owner.
