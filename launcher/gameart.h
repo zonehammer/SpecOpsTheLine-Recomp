@@ -89,7 +89,7 @@ namespace sotl::gameart
         SetTextColor(dc, RGB(255, 255, 255));
         face.em = float(em);
         const int penX = side / 4, penY = side * 5 / 8, count = side / kFine;
-        std::vector<uint8_t> small(size_t(count) * size_t(count));
+        std::vector<uint8_t> shape(size_t(count) * size_t(count));
         int x = 1, rowHigh = 0;
         for (int c = 32; c < 256; c++)
         {
@@ -110,7 +110,7 @@ namespace sotl::gameart
                         for (int i = 0; i < kFine; i++)
                             sum += static_cast<const uint8_t*>(bits)[((size_t(sy) * kFine + size_t(j)) * size_t(side) + size_t(sx) * kFine + size_t(i)) * 4 + 1];
                     const uint8_t a = uint8_t(sum / (kFine * kFine));
-                    small[size_t(sy) * size_t(count) + size_t(sx)] = a;
+                    shape[size_t(sy) * size_t(count) + size_t(sx)] = a;
                     if (a)
                         x0 = std::min(x0, sx), x1 = std::max(x1, sx), y0 = std::min(y0, sy), y1 = std::max(y1, sy);
                 }
@@ -128,7 +128,7 @@ namespace sotl::gameart
             for (int gy = 0; gy < to.h; gy++)
                 for (int gx = 0; gx < to.w; gx++)
                 {
-                    float a = small[size_t(y0 + gy) * size_t(count) + size_t(x0 + gx)];
+                    float a = shape[size_t(y0 + gy) * size_t(count) + size_t(x0 + gx)];
                     if (worn)   // scratches: noise in two sizes, a little longer than high
                     {
                         auto at = [&](int px, int py) {
