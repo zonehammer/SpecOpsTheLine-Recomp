@@ -6,6 +6,7 @@
 //   \Device\Cdrom0                  -> game/extracted (read-only)
 //   \Device\Harddisk0\Partition1    -> game/hdd       (read/write)
 //   \Device\Harddisk0\Cache0        -> game/hdd/cache (read/write)
+#include "../sotl_words.h"
 #include "../game.h"
 #include "fs.h"
 #if GAME_VBFA
@@ -497,6 +498,11 @@ namespace
         // Button prompt sheets: PlayStation or keyboard / mouse art (prompts.cpp).
         if (!r.device->writable && disposition == OPEN)
             r.host = prompts::SubstituteTexture(r.host, s_hddDir);
+#endif
+#if GAME_SOTL
+        // The game's text without the console's names (sotl_words.cpp).
+        if (!r.device->writable && disposition == OPEN)
+            r.host = words::Copy(r.host, s_hddDir / "words");
 #endif
 
         std::error_code ec;
