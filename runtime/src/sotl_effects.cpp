@@ -10,6 +10,7 @@
 // them added to the view { place, rotation, angle } by sub_824D4640 (ACamera::ApplyCameraModifiers).
 #include "game.h"
 #if GAME_SOTL
+#include "gpu/renderer.h"
 #include "log.h"
 #include "memory.h"
 #include "options.h"
@@ -28,6 +29,7 @@ using namespace sotl;
 namespace
 {
     constexpr int kSettings = 84;   // where the settings are among the arguments on the stack
+    constexpr int kProjection = 148;
     uint32_t s_player = 0;
     bool LogOn()
     {
@@ -64,6 +66,11 @@ namespace
 extern "C" void __imp__sub_8286C700(PPCContext& ctx, uint8_t* base);
 PPC_FUNC(sub_8286C700)
 {
+    // Ultrawide (sotl_camera.cpp): the projection's x is the first number of each of its rows.
+    if (const float wide = renderer::PictureWide(); s_player && wide > 1.01f)
+        if (const uint32_t projection = PPC_LOAD_U32(ctx.r1.u32 + kProjection))
+            for (int i = 0; i < 64; i += 16)
+                StoreF(base, projection + i, LoadF(base, projection + i) / wide);
     PPCContext c = ctx;
     const auto info = s_player ? script::Find(c, base, script::ClassOf(base, s_player), "CurrentPPInfo") : script::Property{};
     const auto last = info.offset ? script::Find(c, base, info.extra, "LastSettings") : script::Property{};

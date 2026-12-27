@@ -3680,7 +3680,7 @@ index ce08d19bd..d265e90d1 100644
  #include "xenia/gpu/xenos.h"
  #include "xenia/kernel/kernel_state.h"
  #include "xenia/kernel/user_module.h"
-@@ -32,6 +42,423 @@
+@@ -32,6 +42,437 @@
  namespace xe {
  namespace gpu {
  
@@ -3707,46 +3707,60 @@ index ce08d19bd..d265e90d1 100644
 +std::atomic<float> sotl_hud_squeeze{1.0f};
 +std::atomic<float> sotl_picture_wide{1.0f};
 +
-+// Spec Ops: The Line draws its menus and HUD with two vertex shaders and
-+// a matrix in the rows c0 to c3, 1280 units across. In the ultrawide picture
-+// each of them is made narrower round the middle, so that it keeps its shape and
-+// its place in the middle 16:9. Returns the factor for c0, or 1 for a layer
-+// that covers the whole picture (the dark behind a menu, a fade, an effect).
++// Spec Ops: The Line draws its menus and HUD on a canvas 1200 units across with
++// its middle at 600.5, 600 units from the eye: a matrix in the columns c0 to c3,
++// or c6 to c9 for the text and other batched pieces (vertex shader 823610F5).
++// In the ultrawide picture each piece is made narrower round the middle, so that
++// it keeps its shape and its place in the middle 16:9. Returns the factor for the
++// x of the four columns from "column" on, or 1 for a piece that touches a side of
++// the picture (a fade, the bars of a scene, blood at the edges) and for all other
++// draws. The crosshair is drawn on a flat canvas of the same size.
 +static float FrNarrowHud(const RegisterFile& regs, const Memory& memory,
-+                         const Shader* vs, uint32_t count, bool indexed) {
++                         const Shader* vs, uint32_t count, bool indexed,
++                         uint32_t& column) {
++  column = 0;
 +  const float wide = sotl_picture_wide.load(std::memory_order_relaxed);
 +  if (wide < 1.01f || !vs || !vs->is_ucode_analyzed() ||
-+      vs->vertex_bindings().empty())
++      vs->vertex_bindings().empty() ||
++      (regs.values[XE_GPU_REG_RB_SURFACE_INFO] & 0x3FFF) != 1200)
 +    return 1.0f;
 +  const uint64_t hash = vs->ucode_data_hash();
-+  if (hash != 0x9008810BAE9B743Eull && hash != 0xDC51A8AE2B5AB5B6ull)
-+    return 1.0f;
++  if (hash == 0x823610F53D592D88ull) column = 6;
 +  const float* c = reinterpret_cast<const float*>(
-+      &regs.values[XE_GPU_REG_SHADER_CONSTANT_000_X]);
-+  // An indexed one is a triangle over the whole picture.
-+  if (indexed || c[12] != 0 || c[13] != 0 || c[14] != 0 || c[15] != 1 ||
-+      (regs.values[XE_GPU_REG_RB_SURFACE_INFO] & 0x3FFF) != 1280)
++      &regs.values[XE_GPU_REG_SHADER_CONSTANT_000_X + column * 4]);
++  const bool flat = c[3] == 0 && c[7] == 0 && c[11] == 0 && c[15] == 1 &&
++                    std::fabs(c[0] * 600 - 1) < 0.01f &&
++                    std::fabs(c[12] + 1.0008f) < 0.002f;
++  if (!flat && !(std::fabs(c[15] - 600.0f) < 20.0f)) return 1.0f;
++  if (hash != 0xA02ECF216FFB845Aull && hash != 0x823610F53D592D88ull &&
++      (c[3] != 0 || c[7] != 0 || c[11] != 1 || c[8] != 0 || c[9] != 0))
 +    return 1.0f;
 +  const Shader::VertexBinding& vb = vs->vertex_bindings()[0];
 +  const xenos::xe_gpu_vertex_fetch_t vf = regs.GetVertexFetch(vb.fetch_constant);
 +  const uint32_t stride = vb.stride_words;
-+  if (stride < 3 || count != 4 || vf.size < stride * 4) return 1 / wide;
++  if (stride < 3 || count != (indexed ? 6u : 4u) || vf.size < stride * 4)
++    return 1 / wide;
++  const uint32_t first = indexed ? regs.values[XE_GPU_REG_VGT_INDX_OFFSET] : 0;
++  if (first > 0xFFFF || vf.size < (first + 4) * stride) return 1 / wide;
 +  const uint32_t* data =
-+      memory.TranslatePhysical<const uint32_t*>(vf.address << 2);
++      memory.TranslatePhysical<const uint32_t*>(vf.address << 2) +
++      first * stride;
 +  float lo = 1e9f, hi = -1e9f;
 +  for (uint32_t i = 0; i < 4; ++i) {
-+    float x = c[3];
++    float x = c[12], w = c[15];
 +    for (uint32_t k = 0; k < 3; ++k) {
-+      const uint32_t w = xe::byte_swap(data[i * stride + k]);
++      const uint32_t bits = xe::byte_swap(data[i * stride + k]);
 +      float p;
-+      std::memcpy(&p, &w, 4);
++      std::memcpy(&p, &bits, 4);
 +      if (!std::isfinite(p)) return 1 / wide;
-+      x += p * c[k];
++      x += p * c[k * 4];
++      w += p * c[k * 4 + 3];
 +    }
-+    lo = std::min(lo, x);
-+    hi = std::max(hi, x);
++    if (w < 0.99f) return 1 / wide;
++    lo = std::min(lo, x / w);
++    hi = std::max(hi, x / w);
 +  }
-+  return lo <= -0.99f && hi >= 0.99f ? 1.0f : 1 / wide;
++  return lo <= -0.985f || hi >= 0.985f ? 1.0f : 1 / wide;
 +}
 +
 +uint64_t sotl_border_ps_hash = 0xA4A965C189287B99ull;
@@ -4104,7 +4118,7 @@ index ce08d19bd..d265e90d1 100644
  using namespace xe::gpu::xenos;
  
  CommandProcessor::CommandProcessor(GraphicsSystem* graphics_system,
-@@ -244,6 +671,7 @@ void CommandProcessor::WorkerThreadMain() {
+@@ -244,6 +685,7 @@ void CommandProcessor::WorkerThreadMain() {
        xe::store_and_swap<uint32_t>(
            memory_->TranslatePhysical(read_ptr_writeback_ptr_), read_ptr_index_);
      }
@@ -4112,7 +4126,7 @@ index ce08d19bd..d265e90d1 100644
  
      // FIXME: We're supposed to process the WAIT_UNTIL register at this point,
      // but no games seem to actually use it.
-@@ -349,6 +777,7 @@ void CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
+@@ -349,6 +791,7 @@ void CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
        uint32_t scratch_addr = regs.values[XE_GPU_REG_SCRATCH_ADDR];
        uint32_t mem_addr = scratch_addr + (scratch_reg * 4);
        xe::store_and_swap<uint32_t>(memory_->TranslatePhysical(mem_addr), value);
@@ -4120,7 +4134,7 @@ index ce08d19bd..d265e90d1 100644
      }
    } else {
      switch (index) {
-@@ -633,6 +1062,26 @@ bool CommandProcessor::ExecutePacket(RingBuffer* reader) {
+@@ -633,6 +1076,26 @@ bool CommandProcessor::ExecutePacket(RingBuffer* reader) {
    }
  }
  
@@ -4147,7 +4161,7 @@ index ce08d19bd..d265e90d1 100644
  bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
    // Type-0 packet.
    // Write count registers in sequence to the registers starting at
-@@ -650,6 +1099,13 @@ bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
+@@ -650,6 +1113,13 @@ bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
  
    uint32_t base_index = (packet & 0x7FFF);
    uint32_t write_one_reg = (packet >> 15) & 0x1;
@@ -4161,7 +4175,7 @@ index ce08d19bd..d265e90d1 100644
    for (uint32_t m = 0; m < count; m++) {
      uint32_t reg_data = reader->ReadAndSwap<uint32_t>();
      uint32_t target_index = write_one_reg ? base_index : base_index + m;
-@@ -743,21 +1199,26 @@ bool CommandProcessor::ExecutePacketType3(RingBuffer* reader, uint32_t packet) {
+@@ -743,21 +1213,26 @@ bool CommandProcessor::ExecutePacketType3(RingBuffer* reader, uint32_t packet) {
        break;
      case PM4_MEM_WRITE:
        result = ExecutePacketType3_MEM_WRITE(reader, packet, count);
@@ -4188,7 +4202,7 @@ index ce08d19bd..d265e90d1 100644
        break;
      case PM4_DRAW_INDX:
        result = ExecutePacketType3_DRAW_INDX(reader, packet, count);
-@@ -932,11 +1393,49 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(RingBuffer* reader,
+@@ -932,11 +1407,49 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(RingBuffer* reader,
    uint32_t frontbuffer_ptr = reader->ReadAndSwap<uint32_t>();
    uint32_t frontbuffer_width = reader->ReadAndSwap<uint32_t>();
    uint32_t frontbuffer_height = reader->ReadAndSwap<uint32_t>();
@@ -4239,7 +4253,7 @@ index ce08d19bd..d265e90d1 100644
    return true;
  }
  
-@@ -974,7 +1473,24 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -974,7 +1487,24 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
                  : register_file_->values[poll_reg_addr];
  
    bool matched = false;
@@ -4264,7 +4278,7 @@ index ce08d19bd..d265e90d1 100644
      uint32_t value = value_ref;
      if (is_memory) {
        trace_writer_.WriteMemoryRead(CpuToGpu(poll_reg_addr & ~uint32_t(0x3)),
-@@ -1013,16 +1529,41 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -1013,16 +1543,41 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
          matched = true;
          break;
      }
@@ -4306,7 +4320,7 @@ index ce08d19bd..d265e90d1 100644
          xe::threading::SyncMemory();
          ReturnFromWait();
  
-@@ -1035,6 +1576,17 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -1035,6 +1590,17 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
        }
      }
    } while (!matched);
@@ -4324,7 +4338,7 @@ index ce08d19bd..d265e90d1 100644
  
    return true;
  }
-@@ -1271,7 +1823,27 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader,
+@@ -1271,7 +1837,27 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader,
      // Older versions of D3D also checks for ZFail (4D5307D5).
      bool is_end_via_z_fail = pSampleCounts->ZFail_A == kQueryFinished &&
                               pSampleCounts->ZFail_B == kQueryFinished;
@@ -4352,7 +4366,7 @@ index ce08d19bd..d265e90d1 100644
      if (is_end_via_z_pass || is_end_via_z_fail) {
        pSampleCounts->ZPass_A = fake_sample_count;
        pSampleCounts->Total_A = fake_sample_count;
-@@ -1377,11 +1949,49 @@ bool CommandProcessor::ExecutePacketType3Draw(RingBuffer* reader,
+@@ -1377,11 +1963,51 @@ bool CommandProcessor::ExecutePacketType3Draw(RingBuffer* reader,
        // shader has memexport.
        // TODO(Triang3l || JoelLinn): Handle this properly in the render
        // backends.
@@ -4370,13 +4384,15 @@ index ce08d19bd..d265e90d1 100644
 +              register_file_->GetTextureFetch(0).base_address << 12) == hair) {
 +        sotl_blend |= uint32_t(xenos::BlendFactor::kSrcAlpha);
 +      }
++      uint32_t sotl_column;
 +      const float sotl_widen =
 +          FrNarrowHud(*register_file_, *memory_, active_vertex_shader(),
-+                      vgt_draw_initiator.num_indices, is_indexed);
++                      vgt_draw_initiator.num_indices, is_indexed, sotl_column);
++      sotl_column = XE_GPU_REG_SHADER_CONSTANT_000_X + sotl_column * 4;
 +      uint32_t sotl_x_was[4];
 +      if (sotl_widen != 1.0f) {
 +        for (uint32_t i = 0; i < 4; ++i) {
-+          const uint32_t reg = XE_GPU_REG_SHADER_CONSTANT_000_X + i;
++          const uint32_t reg = sotl_column + i * 4;
 +          sotl_x_was[i] = register_file_->values[reg];
 +          float x;
 +          std::memcpy(&x, &sotl_x_was[i], 4);
@@ -4396,13 +4412,13 @@ index ce08d19bd..d265e90d1 100644
 +      sotl_blend = sotl_blend_was;
 +      if (sotl_widen != 1.0f) {
 +        for (uint32_t i = 0; i < 4; ++i)
-+          WriteRegister(XE_GPU_REG_SHADER_CONSTANT_000_X + i, sotl_x_was[i]);
++          WriteRegister(sotl_column + i * 4, sotl_x_was[i]);
 +      }
 +#endif
        if (!draw_succeeded) {
          XELOGE("{}({}, {}, {}): Failed in backend", opcode_name,
                 vgt_draw_initiator.num_indices,
-@@ -1455,10 +2065,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT(RingBuffer* reader,
+@@ -1455,10 +2081,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT(RingBuffer* reader,
        reader->AdvanceRead((count - 1) * sizeof(uint32_t));
        return true;
    }
@@ -4417,7 +4433,7 @@ index ce08d19bd..d265e90d1 100644
    return true;
  }
  
-@@ -1467,10 +2081,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT2(RingBuffer* reader,
+@@ -1467,10 +2097,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT2(RingBuffer* reader,
                                                          uint32_t count) {
    uint32_t offset_type = reader->ReadAndSwap<uint32_t>();
    uint32_t index = offset_type & 0xFFFF;
@@ -4432,7 +4448,7 @@ index ce08d19bd..d265e90d1 100644
    return true;
  }
  
-@@ -1506,11 +2124,20 @@ bool CommandProcessor::ExecutePacketType3_LOAD_ALU_CONSTANT(RingBuffer* reader,
+@@ -1506,11 +2140,20 @@ bool CommandProcessor::ExecutePacketType3_LOAD_ALU_CONSTANT(RingBuffer* reader,
        return true;
    }
    trace_writer_.WriteMemoryRead(CpuToGpu(address), size_dwords * 4);
@@ -4453,7 +4469,7 @@ index ce08d19bd..d265e90d1 100644
    return true;
  }
  
-@@ -1518,10 +2145,14 @@ bool CommandProcessor::ExecutePacketType3_SET_SHADER_CONSTANTS(
+@@ -1518,10 +2161,14 @@ bool CommandProcessor::ExecutePacketType3_SET_SHADER_CONSTANTS(
      RingBuffer* reader, uint32_t packet, uint32_t count) {
    uint32_t offset_type = reader->ReadAndSwap<uint32_t>();
    uint32_t index = offset_type & 0xFFFF;

@@ -203,6 +203,7 @@ namespace sotl::script
         return it->second;
     }
 
+    const std::string& NameOf(PPCContext& ctx, uint8_t* base, uint32_t object) { return Name(ctx, base, PPC_LOAD_U64(object + kObjectName)); }
     void Call(PPCContext& ctx, uint8_t* base, uint32_t object, const char* function, uint32_t params) { CallScript(ctx, base, object, function, params); }
     void Command(PPCContext& ctx, uint8_t* base, uint32_t player, const char* text)
     {

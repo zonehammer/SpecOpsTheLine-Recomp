@@ -3887,7 +3887,7 @@ namespace sotl::renderer
             if (s_last.exchange(gameplay) != int(gameplay) && s_changes.fetch_add(1) < 60)
                 sotl::renderer_host::Log(gameplay ? "Widescreen: gameplay view on" : "Widescreen: gameplay view off");
         }
-#elif GAME_DTR
+#elif GAME_DTR || GAME_SOTL
         // Wherever the game's own camera runs (sotl_camera.cpp); menus, films and loading stay 16:9.
         const bool gameplay = sotl::os::MonotonicNs() - s_gameplayViewNs.load(std::memory_order_relaxed) < 300000000ull &&
                               (!s_scene.load(std::memory_order_relaxed) || sotl::options::UltrawideScenes());

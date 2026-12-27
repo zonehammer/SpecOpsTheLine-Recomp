@@ -16,6 +16,7 @@
 #include "options.h"
 
 #include "ppc_context.h"
+#include "sotl_script.h"
 
 #include <cstdlib>
 #include <string>
@@ -65,6 +66,12 @@ static bool PlayerFree(PPCContext& ctx, uint8_t* base, uint32_t movie)
     bool isFree = ctx.r3.u32 != 0;
     ctx = saved;
     return isFree;
+}
+
+bool sotl::script::FilmShown(PPCContext& ctx, uint8_t* base)
+{
+    const uint32_t movie = PPC_LOAD_U32(0x8369B488);   // GFullScreenMovie
+    return movie && !PlayerFree(ctx, base, movie);
 }
 
 // The film request that was dropped (game thread only).
