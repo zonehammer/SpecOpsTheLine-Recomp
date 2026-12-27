@@ -65,12 +65,13 @@ At 21:9:
 
 ## Status
 
-**Version 0.1.0, the first one.** The game starts, begins a new campaign and plays. The opening has been played, all the
-campaign's levels have been opened and played for a moment, and the story runs at the same speed at 30, 60 and 120 FPS.
+**Version 0.1.0, the first one.** The game starts, begins a new campaign and plays. It has been played from the opening
+into chapter 4 in one sitting of almost an hour, and Resume Game carries on from there. All the campaign's levels have been
+opened and played for a moment, and the story runs at the same speed at 30, 60 and 120 FPS.
 Nobody has played it from start to finish yet, so please
 [report](https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues) what you find.
 
-Not tested yet: whole chapters, very long sessions, a real ultrawide monitor, 32:9, DLC, handheld PCs and Linux.
+Not tested yet: the chapters after that from start to finish, a real ultrawide monitor, 32:9, DLC, handheld PCs and Linux.
 Online play isn't supported.
 
 Only the European disc with English, German and Italian is supported (title ID 54540843, media ID 26721823).

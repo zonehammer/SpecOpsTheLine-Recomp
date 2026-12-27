@@ -44,5 +44,10 @@ gives the game a console command after so many seconds (that one opens a level);
 `SOTL_DUMP_FRAMES`, `SOTL_CAMERA_LOG=1`, `SOTL_EFFECTS_LOG=1`, `SOTL_TRACE_MOVIES=1`, `SOTL_TRACE_SCRIPT=<name>`.
 Fixes that can be turned off: `SOTL_NO_TITLE_FIX=1`, `SOTL_NO_MOVIE_RETRY=1`, `SOTL_NO_DATA_PATCH=1`.
 
-Not checked: whole chapters, long sessions, 32:9 and a real ultrawide monitor, markers over enemies (their place is
+Button pictures follow the device in use; with both in use at once the one that has the lead keeps it until it has rested for half a
+second (`NoteDevice` in `input.cpp`; test step `DEVICE:0`, `1` or `2` for both).
+
+Played by the user: the opening into chapter 4 in one session of 54 minutes; Resume Game goes on from there.
+
+Not checked: chapters 4 to 15 from start to finish, 32:9 and a real ultrawide monitor, markers over enemies (their place is
 calculated, one came up in a test at 16:9 only), squad god mode saving somebody, DLC, multiplayer, sound by ear, handhelds, Linux.

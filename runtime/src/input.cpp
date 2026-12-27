@@ -324,7 +324,11 @@ namespace sotl
                             s_testMouseY += st.mouseY;
                         }
                         if (st.kind == Kind::Device)
+                        {
+                            if (st.trigger == 2)   // both at once
+                                NoteDevice(false);
                             NoteDevice(st.trigger != 0);
+                        }
                         if (st.kind == Kind::Prompts)
                             options::SetButtonPrompts(st.trigger);
                         if (st.kind == Kind::Keyboard)
@@ -1101,6 +1105,13 @@ namespace sotl
     bool KeyboardInUse() { return s_keyboardInUse.load(std::memory_order_relaxed); }
     static void NoteDevice(bool keyboard)
     {
+        // With both in use at once (a nudged mouse, a stick) the one that has the lead keeps it until
+        // it has rested for half a second: the button pictures flickered between the two.
+        static std::atomic<int64_t> s_usedAt[2]{ -1000, -1000 };
+        const int64_t now = int64_t(SinceStart() * 1000);
+        s_usedAt[keyboard] = now;
+        if (keyboard != s_keyboardInUse && now - s_usedAt[!keyboard] < 500)
+            return;
         if (s_keyboardInUse.exchange(keyboard) != keyboard)
             Log("Input: now playing with %s", keyboard ? "the keyboard / mouse" : "a controller");
     }
