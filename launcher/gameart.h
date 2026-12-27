@@ -1,33 +1,26 @@
-// The game's own lettering, for the launcher (menu_ui.h) and the F1 menu (xenia_bridge.cpp): read
-// from the player's own extracted disc each time, never shipped. Without the files (before Setup,
-// in the GitHub builds) both use a narrow Arial instead.
-//
-// game/extracted/Packages/<language>/w_main_world.xen: a 0x190-byte header, then a zlib stream with
-// a list of what is inside (20 bytes each: place / 16, name's hash, size, name, kind). The fonts are
-// kind 5; the menus' is the one 87 high. A font: its letters from 0x40 on (character, x, y, width,
-// height), its picture (DXT3, not tiled, 16-bit words turned round) from 0x1000 on.
+// The lettering of the launcher (menu_ui.h) and the F1 menu (xenia_bridge.cpp): narrow, even DIN
+// letters, as the game's own menus have. They are drawn here with Bahnschrift, which every Windows 10
+// and 11 has, so no font is shipped. Where it is missing (Wine), Arial, narrowed.
 #pragma once
 
-#include "deflate.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
+#include <cwchar>
 #include <string>
 #include <vector>
 
 namespace sotl::gameart
 {
-    using Bytes = std::vector<uint8_t>;
     struct Sheet
     {
         int w = 0, h = 0;
-        Bytes rgba;
+        std::vector<uint8_t> rgba;
     };
     // By character, to 0xFF. x, y, w, h: in the letters' picture; left, top: from the pen, which stands on the
     // line; step: to the next letter.
@@ -40,7 +33,8 @@ namespace sotl::gameart
     struct Art
     {
         Sheet letters;             // white, the shape in alpha
-        std::vector<Face> faces;   // smallest first; the smaller ones are made here from the game's
+        std::vector<Face> faces;   // smallest first
+        Face worn;                 // large and scratched, for headings
         // The face to draw letters `px` high with: the nearest that isn't much smaller.
         const Face* For(float px) const
         {
@@ -51,129 +45,141 @@ namespace sotl::gameart
         }
     };
 
-    inline uint32_t Be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
-    inline uint32_t Be16(const uint8_t* p) { return uint32_t(p[0]) << 8 | p[1]; }
-
-    inline bool ReadLetters(const std::filesystem::path& path, Art& art)
+#ifdef _WIN32
+    // The letters of one size, drawn four times as large and evened out, put into the sheet from y on.
+    inline bool DrawFace(Face& face, Sheet& sheet, int& y, int em, bool worn)
     {
-        std::ifstream f(path, std::ios::binary);
-        const Bytes file{ std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>() };
-        constexpr size_t kHead = 0x190, kPicture = 0x1000, kSide = 1024, kFont = kPicture + kSide * kSide;
-        const uint8_t mark[2] = { 0x78, 0xDA };
-        if (file.size() < kHead + 64)
+        constexpr int kFine = 4;
+        const int side = em * kFine * 2;
+        HDC dc = CreateCompatibleDC(nullptr);
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth = side;
+        bi.bmiHeader.biHeight = -side;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!dc || !bmp || !bits)
             return false;
-        const size_t from = size_t(std::search(file.begin() + 16, file.end(), mark, mark + 2) - file.begin());
-        Bytes data;
-        if (from >= file.size() || !zip::Inflate(&file[from], file.size() - from, data, 64u << 20))
-            return false;
-        // The places are counted from the file's start, header and all.
-        const uint32_t count = Be32(&file[12]);
-        const uint8_t* font = nullptr;
-        for (uint32_t i = 0; i < count && i < 4096 && size_t(i + 1) * 20 <= data.size(); i++)
+        HGDIOBJ oldBmp = SelectObject(dc, bmp);
+        // Bold is lighter once it is evened out, as the game's.
+        auto font = [&](const wchar_t* name, int weight, int wide) {
+            return CreateFontW(-em * kFine, wide, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, 0, ANTIALIASED_QUALITY, DEFAULT_PITCH, name);
+        };
+        HFONT f = font(L"Bahnschrift SemiBold Condensed", FW_SEMIBOLD, 0);
+        HGDIOBJ oldFont = SelectObject(dc, f);
+        wchar_t got[LF_FACESIZE] = {};
+        GetTextFaceW(dc, LF_FACESIZE, got);
+        if (std::wcsncmp(got, L"Bahnschrift", 11) != 0)
         {
-            const uint8_t* e = &data[size_t(i) * 20];
-            const size_t at = size_t(Be32(e)) * 16;
-            if (Be32(e + 16) >> 2 == 5 && at >= kHead && at - kHead + kFont <= data.size() && Be32(&data[at - kHead + 0x24]) == 0x42AE0000)   // 87.0
-                font = &data[at - kHead];
+            SelectObject(dc, oldFont);
+            DeleteObject(f);
+            f = font(L"Arial", FW_BOLD, 0);
+            SelectObject(dc, f);
+            TEXTMETRICW tm{};
+            GetTextMetricsW(dc, &tm);
+            SelectObject(dc, oldFont);
+            DeleteObject(f);
+            f = font(L"Arial", FW_BOLD, int(tm.tmAveCharWidth * 0.74f));
+            SelectObject(dc, f);
         }
-        if (!font)
-            return false;
-
-        constexpr float kEm = 78, kCell = 85;
-        constexpr int kFoot = 72;   // the line, from a letter's top
-        Face face;
-        face.em = kEm;
-        const uint32_t letters = Be32(font + 0x30);
-        for (uint32_t i = 0; i < letters && i < 400; i++)
+        SetTextAlign(dc, TA_LEFT | TA_BASELINE);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        face.em = float(em);
+        const int penX = side / 4, penY = side * 5 / 8, count = side / kFine;
+        std::vector<uint8_t> small(size_t(count) * size_t(count));
+        int x = 1, rowHigh = 0;
+        for (int c = 32; c < 256; c++)
         {
-            const uint8_t* g = font + 0x40 + i * 8;
-            const uint32_t c = Be16(g);
-            if (c < 32 || c > 255)
+            if (c >= 127 && c < 161)
                 continue;
-            Glyph& to = face.glyph[c];
-            to = { int(Be16(g + 2)), int(Be16(g + 4)), g[6], g[7], 0, -kFoot, float(g[6]) + 1, true };
-            if (to.x + to.w > int(kSide) || to.y + to.h > int(kSide) || to.h > int(kCell) + 1)
-                return false;
-        }
-        if (!face.glyph['e'].there || !face.glyph['H'].there)
-            return false;
-
-        Sheet& s = art.letters;
-        s.w = s.h = int(kSide);
-        s.rgba.assign(kSide * kSide * 4, 255);
-        const uint8_t* picture = font + kPicture;
-        for (size_t by = 0; by < kSide / 4; by++)
-            for (size_t bx = 0; bx < kSide / 4; bx++)
-                for (size_t i = 0; i < 16; i++)
-                {
-                    const uint8_t two = picture[((by * (kSide / 4) + bx) * 16 + i / 2) ^ 1];
-                    s.rgba[((by * 4 + i / 4) * kSide + bx * 4 + i % 4) * 4 + 3] = uint8_t((i & 1 ? two >> 4 : two & 15) * 17);
-                }
-        // The percent sign is cut off half way in the font's picture. It is the same turned round, so
-        // the rest is made from the first half, in a free place after the last letters.
-        if (Glyph& g = face.glyph['%']; g.x == 209 && g.y == 1 && g.w == 41)
-        {
-            constexpr int kX = 660, kY = 440, kFrom = 14, kHigh = 62, kWide = 62;
-            for (int y = 0; y < kHigh; y++)
-                for (int x = 0; x < kWide; x++)
-                {
-                    const bool half = x + g.x > 241;
-                    const int fx = half ? 483 - (x + g.x) : x + g.x, fy = (half ? 89 - (y + kFrom) : y + kFrom) + g.y;
-                    s.rgba[(size_t(kY + y) * kSide + size_t(kX + x)) * 4 + 3] = fx >= g.x && fy >= 0 ? s.rgba[(size_t(fy) * kSide + size_t(fx)) * 4 + 3] : 0;
-                }
-            g = { kX, kY, kWide, kHigh, 0, kFrom - kFoot, float(kWide) + 1, true };
-        }
-        // Smaller ones, evened out, into the empty lower half: shrunk as it is drawn, the large one's
-        // worn edges would sparkle.
-        for (int y = kSide / 2; y < int(kSide); y++)
-            for (int x = 0; x < int(kSide); x++)
-                s.rgba[(size_t(y) * kSide + size_t(x)) * 4 + 3] = 0;
-        for (const int part : { 4, 3, 2 })   // 1/4, 1/3 and 1/2 of the size
-        {
-            const int left = part == 2 ? 0 : int(kSide) / 2, up = int(kSide) / 2 + (part == 4 ? int(kSide) / 4 : 0);   // side by side
-            const int wide = int(kSide) / part, high = int(kSide) / 2 / part;
-            for (int y = 0; y < high; y++)
-                for (int x = 0; x < wide; x++)
+            const wchar_t ch = wchar_t(c);
+            SIZE step{};
+            GetTextExtentPoint32W(dc, &ch, 1, &step);
+            std::fill_n(static_cast<uint32_t*>(bits), size_t(side) * size_t(side), 0u);
+            TextOutW(dc, penX, penY, &ch, 1);
+            GdiFlush();
+            int x0 = count, y0 = count, x1 = -1, y1 = -1;
+            for (int sy = 0; sy < count; sy++)
+                for (int sx = 0; sx < count; sx++)
                 {
                     int sum = 0;
-                    for (int j = 0; j < part; j++)
-                        for (int i = 0; i < part; i++)
-                            sum += s.rgba[(size_t(y * part + j) * kSide + size_t(x * part + i)) * 4 + 3];
-                    s.rgba[(size_t(up + y) * kSide + size_t(left + x)) * 4 + 3] = uint8_t(sum / (part * part));
+                    for (int j = 0; j < kFine; j++)
+                        for (int i = 0; i < kFine; i++)
+                            sum += static_cast<const uint8_t*>(bits)[((size_t(sy) * kFine + size_t(j)) * size_t(side) + size_t(sx) * kFine + size_t(i)) * 4 + 1];
+                    const uint8_t a = uint8_t(sum / (kFine * kFine));
+                    small[size_t(sy) * size_t(count) + size_t(sx)] = a;
+                    if (a)
+                        x0 = std::min(x0, sx), x1 = std::max(x1, sx), y0 = std::min(y0, sy), y1 = std::max(y1, sy);
                 }
-            Face less;
-            less.em = kEm / float(part);
-            for (size_t c = 32; c < 256; c++)
-                if (const Glyph& g = face.glyph[c]; g.there)
+            Glyph& to = face.glyph[size_t(c)];
+            to.step = float(step.cx) / kFine;
+            to.there = true;
+            if (x1 < 0)
+                continue;
+            to.w = x1 - x0 + 1, to.h = y1 - y0 + 1;
+            if (x + to.w + 1 > sheet.w)
+                x = 1, y += rowHigh + 1, rowHigh = 0;
+            if (y + to.h + 1 > sheet.h)
+                return false;
+            to.x = x, to.y = y, to.left = x0 - penX / kFine, to.top = y0 - penY / kFine;
+            for (int gy = 0; gy < to.h; gy++)
+                for (int gx = 0; gx < to.w; gx++)
                 {
-                    // Whole pixels, with what is left over put beside the pen by the nearest one.
-                    const int x0 = g.x / part, x1 = std::min(wide, (g.x + g.w + part - 1) / part), y0 = g.y / part, y1 = std::min(high, (g.y + g.h + part - 1) / part);
-                    less.glyph[c] = { left + x0, up + y0, x1 - x0, y1 - y0, 0, int(std::lround((float(y0 * part - g.y) + float(g.top)) / float(part))), g.step / float(part), true };
+                    float a = small[size_t(y0 + gy) * size_t(count) + size_t(x0 + gx)];
+                    if (worn)   // scratches: noise in two sizes, a little longer than high
+                    {
+                        auto at = [&](int px, int py) {
+                            uint32_t h = uint32_t(px) * 374761393u + uint32_t(py) * 668265263u + uint32_t(c) * 2246822519u;
+                            h = (h ^ (h >> 13)) * 1274126177u;
+                            return float((h ^ (h >> 16)) & 255) / 255.0f;
+                        };
+                        auto soft = [&](float px, float py) {
+                            const int ix = int(px), iy = int(py);
+                            const float u = px - float(ix), v = py - float(iy);
+                            return (at(ix, iy) * (1 - u) + at(ix + 1, iy) * u) * (1 - v) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * v;
+                        };
+                        const float n = soft(float(gx) / 5.0f, float(gy) / 3.2f) * 0.6f + soft(float(gx) / 1.9f, float(gy) / 1.6f) * 0.4f;
+                        a *= std::clamp(0.30f + (n - 0.22f) * 6.0f, 0.30f, 1.0f);
+                    }
+                    sheet.rgba[(size_t(y + gy) * size_t(sheet.w) + size_t(x + gx)) * 4 + 3] = uint8_t(a);
                 }
-            art.faces.push_back(less);
+            x += to.w + 1;
+            rowHigh = std::max(rowHigh, to.h);
         }
-        art.faces.push_back(face);
+        y += rowHigh + 1;
+        SelectObject(dc, oldFont);
+        DeleteObject(f);
+        SelectObject(dc, oldBmp);
+        DeleteObject(bmp);
+        DeleteDC(dc);
         return true;
     }
+#endif
 
-    // game/extracted, once it is known; Get() reads what is there.
-    inline std::filesystem::path& Disc()
-    {
-        static std::filesystem::path dir;
-        return dir;
-    }
     inline const Art& Get()
     {
-        static Art art;
-        static std::filesystem::path from;
-        if (!Disc().empty() && from != Disc())
-        {
-            from = Disc();
-            art = {};
-            for (const char* language : { "us", "uk", "f", "it", "e" })
-                if (art.faces.empty() && !ReadLetters(from / "Packages" / language / "w_main_world.xen", art))
-                    art = {};
-        }
+        static const Art art = [] {
+            Art a;
+#ifdef _WIN32
+            a.letters.w = 1024, a.letters.h = 1536;
+            a.letters.rgba.assign(size_t(a.letters.w) * size_t(a.letters.h) * 4, 255);
+            for (size_t i = 3; i < a.letters.rgba.size(); i += 4)
+                a.letters.rgba[i] = 0;
+            int y = 1;
+            for (const int em : { 16, 22, 30, 42, 60 })
+            {
+                Face f;
+                if (DrawFace(f, a.letters, y, em, false))
+                    a.faces.push_back(f);
+            }
+            if (!DrawFace(a.worn, a.letters, y, 60, true) && !a.faces.empty())
+                a.worn = a.faces.back();
+#endif
+            return a;
+        }();
         return art;
     }
     // The text with the few signs the font lacks put another way.

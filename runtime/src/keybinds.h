@@ -43,24 +43,26 @@ namespace sotl::keybinds
         { "dpad_left", "Left: night vision", "LEFT, N" },
         { "dpad_right", "D-pad right", "RIGHT" },
 #else
-        // What each does is from the game's own controls pages.
-        { "a", "A: cover, select", "SPACE" },
-        { "b", "B: strong strike, back", "E, BACKSPACE" },
-        { "x", "X: block, dash", "F, LCTRL" },
-        { "y", "Y: fast strike", "G" },
-        { "lb", "LB: focus mode", "Q" },
-        { "rb", "RB: reload, pick up", "R" },
-        { "lt", "LT: aim, sneak", "Z" },
-        { "rt", "RT: shoot, sprint", "X" },
-        { "lthumb", "L3", "C" },
+        // What each does is from the game's own table of actions and buttons (MenuInputMapArray in
+        // Coalesced_*.bin), and the keys are those of its PC version, listed there as well.
+        // R3 and D-pad down aren't named in it.
+        { "a", "A: sprint, cover, use", "SPACE" },
+        { "b", "B: melee, vault, back", "LSHIFT, BACKSPACE" },
+        { "x", "X: reload, pick up", "R" },
+        { "y", "Y: change weapon", "E" },
+        { "lb", "LB: grenade", "Q" },
+        { "rb", "RB: squad command", "F" },
+        { "lt", "LT: aim", "Z" },
+        { "rt", "RT: shoot", "X" },
+        { "lthumb", "L3: crouch", "LCTRL" },
         { "rthumb", "R3", "V" },
         { "start", "Start: pause", "ENTER, ESC, P" },
-        { "back", "Back: objectives", "TAB" },
-        { "dpad_up", "Up: command Shadow", "UP, 1" },
-        { "dpad_down", "Down: command Shadow", "DOWN, 2" },
-        { "dpad_left", "Left: change weapon", "LEFT, 3" },
-        { "dpad_right", "Right: change weapon", "RIGHT, 4" },
-        { "sprint", "Sprint (hold)", "LSHIFT" },   // A for Jack, RT for Shadow
+        { "back", "Back: objectives, intel", "TAB, I" },
+        { "dpad_up", "Up: weapon mode", "UP, C" },
+        { "dpad_down", "D-pad down", "DOWN" },
+        { "dpad_left", "Left: last grenade type", "LEFT, 1" },
+        { "dpad_right", "Right: next grenade type", "RIGHT, 2" },
+        { "sprint", "Sprint, cover (as A)", "NONE" },
 #endif
     };
     inline constexpr int kActionCount = int(sizeof(kActions) / sizeof(kActions[0]));
@@ -76,16 +78,15 @@ namespace sotl::keybinds
     struct MouseButton { const char* id; const char* label; const char* fallback; };
     inline constexpr MouseButton kMouseButtons[5] = {
         { "mouse_left", "Left button", "ATTACK" },     { "mouse_right", "Right button", "AIM" },
-        { "mouse_middle", "Middle button", "X" },      { "mouse_back", "Back side button", "NONE" },
+        { "mouse_middle", "Middle button", "RB" },      { "mouse_back", "Back side button", "NONE" },
         { "mouse_forward", "Forward side button", "NONE" },
     };
     // What a mouse button can press, with how it's shown.
     struct PadChoice { const char* name; const char* label; };
     inline constexpr PadChoice kPadChoices[] = {
         { "NONE", "Nothing" },
-        // These go by what the player is doing: with a gun, without one, as Shadow, in a menu.
-        { "ATTACK", "Attack: strike, shoot (aiming)" },
-        { "AIM", "Aim, strong strike (no gun)" },
+        { "ATTACK", "Shoot" },
+        { "AIM", "Aim" },
         { "RT", "RT (right trigger)" }, { "LT", "LT (left trigger)" },
         { "A", "A" }, { "B", "B" }, { "X", "X" }, { "Y", "Y" },
         { "LB", "LB (left bumper)" }, { "RB", "RB (right bumper)" },

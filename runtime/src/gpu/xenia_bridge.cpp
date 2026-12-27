@@ -433,7 +433,7 @@ namespace
     void LoadOverlayFonts(ImGuiIO& io)
     {
         static const char* kFiles[] = {
-            "C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\segoeuib.ttf", "C:\\Windows\\Fonts\\tahomabd.ttf",
+            "C:\\Windows\\Fonts\\bahnschrift.ttf", "C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\segoeuib.ttf", "C:\\Windows\\Fonts\\tahomabd.ttf",
             "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
             "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
             "/usr/share/fonts/google-noto/NotoSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf",
@@ -464,15 +464,16 @@ namespace
         sotl::renderer_host::Log(s_fontRegular ? "Overlay: UI font loaded" : "Overlay: no UI font found - Xenia's bitmap font");
         LoadGameLetters(io);
     }
-    // The game's own letters (gameart.h), in four sizes, over the font the
+    // The menu's narrow letters (gameart.h), in several sizes, over the font the
     // rest comes from. They are added to the fonts' picture as they are.
     struct GameLetter { ImFont* font; int rect; const sotl::gameart::Glyph* from; };
     std::vector<std::pair<float, ImFont*>> s_gameFonts;   // by size, smallest first
+    ImFont* s_wornFont = nullptr;                         // scratched, for headings
     void LoadGameLetters(ImGuiIO& io)
     {
         const auto& art = sotl::gameart::Get();
         const char* base = nullptr;
-        for (const char* path : { "C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\segoeuib.ttf", "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
+        for (const char* path : { "C:\\Windows\\Fonts\\bahnschrift.ttf", "C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\segoeuib.ttf", "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
                                   "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
                                   "/usr/share/fonts/google-noto/NotoSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
                                   "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" })
@@ -480,12 +481,14 @@ namespace
                 base = path;
         if (art.faces.empty() || !base)
         {
-            sotl::renderer_host::Log("Overlay: the game's own letters aren't there - the system's instead");
+            sotl::renderer_host::Log("Overlay: the menu's letters aren't there - the system's instead");
             return;
         }
         static const ImWchar kRest[] = { 0x0020, 0x0020, 0x2013, 0x2026, 0x2190, 0x2193, 0 };
         std::vector<GameLetter> letters;
-        for (const auto& face : art.faces)
+        std::vector<sotl::gameart::Face> faces = art.faces;
+        faces.push_back(art.worn);
+        for (const auto& face : faces)
         {
             ImFont* font = io.Fonts->AddFontFromFileTTF(base, face.em, nullptr, kRest);
             if (!font)
@@ -520,12 +523,14 @@ namespace
                 if (g.Codepoint > 32 && g.Codepoint < 256)
                     g.Y0 += font->Ascent, g.Y1 += font->Ascent;
                 else if (g.Codepoint == 32)
-                    g.AdvanceX = art.faces[i].glyph[32].step;
+                    g.AdvanceX = faces[i].glyph[32].step;
                 else
                     g.X0 *= 0.82f, g.X1 *= 0.82f, g.AdvanceX *= 0.82f;
             font->BuildLookupTable();
         }
-        sotl::renderer_host::Log("Overlay: the game's own letters loaded");
+        s_wornFont = s_gameFonts.back().second;
+        s_gameFonts.pop_back();
+        sotl::renderer_host::Log("Overlay: the menu's letters loaded");
     }
     // Once the fonts are drawn: their letters narrower, the same pictures.
     void NarrowFonts()
@@ -707,8 +712,8 @@ namespace
     private:
         // Controller navigation for the F1 menu: every connected controller drives it
         // (d-pad or left stick move; left / right change the lit option, as in the
-        // game's menus; right or A goes from the ring to the options, B back to the
-        // ring, then closes; down past the last one reaches the buttons at the foot;
+        // game's menus; down or A goes from the sections ("the ring") to the options, B or up back
+        // to them, then B closes; down past the last one reaches the buttons at the foot;
         // LB / RB change section; right stick scrolls). Back +
         // Start opens and closes it (input.cpp).
         static inline int s_tabCurrent = 0, s_tabRequest = -1, s_tabCount = 1;
@@ -724,7 +729,6 @@ namespace
         static inline int s_stopOn = -1, s_colOn = 0, s_colsOn = 1;   // where the cursor is
         static inline int s_stopWant = -1, s_colWant = 0;       // where it goes this frame
         static inline int s_pendingVert = 0;
-        static inline bool s_footFromRing = false;
         static inline float s_padScroll = 0;
 
         static inline uint16_t s_entryPressed = 0;   // buttons just pressed, for the text entry screen
@@ -766,7 +770,6 @@ namespace
                 before = now;
                 return go ? now : 0;
             };
-            const bool sideFresh = side != s_side;
             const int goSide = step(side, s_side, s_sideNext, 0.09), goVert = step(vert, s_vert, s_vertNext, 0.12);
 
             // The menu has its own order: the ring, the options from top to bottom, the
@@ -796,27 +799,21 @@ namespace
                         if (down || goSide)
                             s_focusSection = 2;
                     }
-                    else if (down > 0 && s_tabCurrent == s_tabCount - 1)
+                    else if (goSide && s_tabCurrent + goSide >= 0 && s_tabCurrent + goSide < s_tabCount)
                     {
-                        s_focusSection = 0;
-                        s_stopWant = foot, s_colWant = 0, s_footFromRing = true;
-                    }
-                    else if (down && s_tabCurrent + down >= 0)
-                    {
-                        s_tabCurrent += down;
+                        s_tabCurrent += goSide;
                         s_focusSection = 2;
                     }
-                    else if (goSide > 0 && sideFresh)
-                        s_focusRow = 2;
+                    else if (down > 0)
+                        s_focusSection = 0, s_focusRow = 2;
                 }
                 else if (down)
                 {
-                    if (down < 0 && s_stopOn == foot && (s_footFromRing || foot == 0))
+                    if (down < 0 && s_stopOn == 0)
                         s_focusSection = 2;
                     else if (s_stopOn + down >= 0 && s_stopOn + down <= foot)
                     {
                         s_stopWant = s_stopOn + down, s_colWant = s_stopOn == foot ? 0 : s_colOn;
-                        s_footFromRing = false;
                     }
                 }
                 else if (goSide && s_rowFocusNext)
@@ -1222,16 +1219,16 @@ namespace
             st.ItemInnerSpacing = ImVec2(6, 4);
             st.WindowTitleAlign = ImVec2(0.5f, 0.5f);
             ImVec4* c = st.Colors;
-            // Ink, paper and blood red (as launcher/theme.h).
+            // Smoke, sand and rust red (as launcher/theme.h).
             auto rgb = [](int r, int g, int b, float a = 1.0f) { return ImVec4(r / 255.0f, g / 255.0f, b / 255.0f, a); };
-            const ImVec4 bg = rgb(20, 18, 18, 0.97f), panel = rgb(44, 41, 41), panelHi = rgb(120, 9, 10),
-                         accent = rgb(150, 8, 10), accentHi = rgb(226, 34, 28), text = rgb(222, 220, 216),
-                         dim = rgb(166, 163, 160), deep = rgb(96, 6, 8);
+            const ImVec4 bg = rgb(20, 19, 19, 0.97f), panel = rgb(52, 47, 43), panelHi = rgb(150, 36, 12),
+                         accent = rgb(178, 42, 12), accentHi = rgb(224, 74, 32), text = rgb(222, 218, 206),
+                         dim = rgb(172, 165, 145), deep = rgb(120, 30, 10);
             c[ImGuiCol_Text] = text;
             c[ImGuiCol_TextDisabled] = dim;
             c[ImGuiCol_WindowBg] = bg;
             c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-            c[ImGuiCol_PopupBg] = rgb(20, 18, 18, 0.98f);
+            c[ImGuiCol_PopupBg] = rgb(20, 19, 19, 0.98f);
             c[ImGuiCol_Border] = rgb(96, 92, 90, 0.6f);
             c[ImGuiCol_FrameBg] = panel;
             c[ImGuiCol_FrameBgHovered] = panelHi;
@@ -1265,13 +1262,14 @@ namespace
         }
 
         // ---- Drawing in the style of the game's own menus ----
-        // Torn black ink the game shows through, its own worn letters in off-white (gameart.h, from
-        // the player's disc), the chosen one in red with an arrow before it, worn bars for sliders.
-        // The pictures: tools/make_menu_art.py.
-        static constexpr ImU32 kBlack = IM_COL32(0, 0, 0, 255), kSilver = IM_COL32(172, 170, 148, 255), kBone = IM_COL32(228, 226, 194, 255),
-                               kWhite = IM_COL32(255, 255, 246, 255), kIce = IM_COL32(240, 34, 52, 255), kOff = IM_COL32(112, 110, 98, 255),
-                               kBlood = IM_COL32(128, 12, 26, 255), kRed = IM_COL32(204, 22, 44, 255), kTrack = IM_COL32(84, 82, 74, 255),
-                               kHelpInk = IM_COL32(214, 212, 196, 255), kInk = IM_COL32(34, 32, 31, 255);
+        // Dark smoke the game shows through, narrow capitals in sand (gameart.h) set to the right, the
+        // chosen line on a rust red bar with a white mark at its end. The same as the launcher's
+        // (menu_ui.h). The pictures: tools/make_menu_art.py.
+        static constexpr ImU32 kBlack = IM_COL32(0, 0, 0, 255), kSilver = IM_COL32(158, 152, 132, 255), kBone = IM_COL32(208, 201, 175, 255),
+                               kWhite = IM_COL32(255, 255, 255, 255), kIce = IM_COL32(214, 62, 24, 255), kOff = IM_COL32(112, 108, 98, 255),
+                               kRed = IM_COL32(178, 42, 12, 255), kTrack = IM_COL32(74, 70, 66, 255), kHeading = IM_COL32(176, 169, 145, 255),
+                               kHelpInk = IM_COL32(214, 212, 204, 255), kInk = IM_COL32(44, 40, 37, 235), kMark = IM_COL32(40, 33, 31, 255),
+                               kValue = IM_COL32(208, 206, 200, 255);
         static ImU32 Fade(ImU32 c, float a)
         {
             return (c & ~IM_COL32_A_MASK) | (ImU32(((c >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(a, 0.0f, 1.0f)) << IM_COL32_A_SHIFT);
@@ -1288,19 +1286,19 @@ namespace
             else
                 dl->AddRectFilled(lo, hi, Fade(col, 0.6f));
         }
-        // Behind a pop-up's name: one pull of the brush.
-        static void Lit(ImDrawList* dl, ImVec2 lo, ImVec2 hi, float a = 1.0f) { Art(dl, "stroke", lo, hi, Fade(kRed, a)); }
-        // Before the chosen item: the menus' arrow.
-        static void Marker(ImDrawList* dl, ImVec2 c, float s, ImU32 col) { dl->AddTriangleFilled(ImVec2(c.x, c.y - s * 0.72f), ImVec2(c.x + s * 1.25f, c.y), ImVec2(c.x, c.y + s * 0.72f), col); }
-        // The torn dark box the options are on, a little larger than its inside.
+        // Behind a pop-up's name.
+        static void Lit(ImDrawList* dl, ImVec2 lo, ImVec2 hi, float a = 1.0f) { Art(dl, "bar", lo, hi, Fade(kRed, a)); }
+        // The mark at a line's end, x: its right side.
+        static void Mark(ImDrawList* dl, float x, float mid, float high, ImU32 col) { dl->AddRectFilled(ImVec2(x - high * 0.33f, mid - high * 0.5f), ImVec2(x, mid + high * 0.5f), col); }
+        // A pop-up's dark box, a little larger than its inside.
         static void Panel(ImDrawList* dl, ImVec2 lo, ImVec2 hi, float em, int alpha = 255)
         {
             Art(dl, "box", ImVec2(lo.x - em * 0.7f, lo.y - em * 0.7f), ImVec2(hi.x + em * 0.7f, hi.y + em * 0.7f), IM_COL32(255, 255, 255, alpha));
         }
-        // A button: a pull of the brush in ink, red when chosen.
+        // A button: dark, red when chosen.
         static void Key(ImDrawList* dl, ImVec2 lo, ImVec2 hi, bool hot, bool onRow = false)
         {
-            Art(dl, "stroke", lo, hi, hot ? kRed : onRow ? IM_COL32(58, 55, 52, 255) : kInk);
+            Art(dl, "bar", lo, hi, hot ? kRed : onRow ? IM_COL32(58, 53, 49, 255) : kInk);
         }
         static ImFont* TitleFont(float size)
         {
@@ -1339,14 +1337,23 @@ namespace
         // middle of the capitals. Returns the width; with no draw list it only measures. room:
         // the most it may take (smaller letters if it would take more).
         static float Lettered(ImDrawList* dl, float size, ImVec2 at, ImU32 col, const char* text, float room = 0) { return Letters(dl, size, at, col, text, room, false); }
-        static float Letters(ImDrawList* dl, float size, ImVec2 at, ImU32 col, const char* text, float room, bool capitals)
+        // In capitals, at.x: the right end.
+        static float Capitals(ImDrawList* dl, float size, ImVec2 at, ImU32 col, const char* text, float room = 0, ImFont* font = nullptr)
+        {
+            float w = Letters(nullptr, size, at, col, text, 0, true, font);
+            if (room > 0 && w > room)
+                size *= room / w, w = room;
+            return Letters(dl, size, ImVec2(at.x - w, at.y), col, text, 0, true, font);
+        }
+        static float Letters(ImDrawList* dl, float size, ImVec2 at, ImU32 col, const char* text, float room, bool capitals, ImFont* font = nullptr)
         {
             if (room > 0)
-                if (const float w = Letters(nullptr, size, at, col, text, 0, capitals); w > room)
+                if (const float w = Letters(nullptr, size, at, col, text, 0, capitals, font); w > room)
                     size *= room / w;
-            ImFont* font = TitleFont(size);
+            if (!font)
+                font = TitleFont(size);
             const std::string caps = capitals ? Upper(text) : std::string(text);
-            const float gap = capitals ? size * 0.02f : 0.0f, up = font->Ascent / font->FontSize;
+            const float gap = 0.0f, up = font->Ascent / font->FontSize;
             at.y -= (up - 0.36f) * size;
             auto draw = [&](float x, float y, ImU32 c) {
                 const float from = x;
@@ -1373,13 +1380,13 @@ namespace
         // The arrow at either side of the lit row's value.
         static void Chevron(ImDrawList* dl, ImVec2 c, float s, int dir, ImU32 col)
         {
-            const ImVec2 a(c.x - dir * s * 0.35f, c.y - s), b(c.x + dir * s * 0.45f, c.y), d(c.x - dir * s * 0.35f, c.y + s);
-            const ImVec2 p[3] = { a, b, d };
-            dl->AddPolyline(p, 3, IM_COL32(0, 0, 0, 190), 0, s * 0.62f);
-            dl->AddPolyline(p, 3, col, 0, s * 0.34f);
+            for (const float o : { std::max(1.0f, s * 0.15f), 0.0f })
+                dl->AddTriangleFilled(ImVec2(c.x - dir * s * 0.55f + o, c.y - s * 0.85f + o), ImVec2(c.x + dir * s * 0.55f + o, c.y + o),
+                                      ImVec2(c.x - dir * s * 0.55f + o, c.y + s * 0.85f + o), o > 0 ? IM_COL32(0, 0, 0, 160) : col);
         }
 
-        // ---- Option rows: the name up to the middle, the value after it; the chosen row is lit ----
+        // ---- Option rows: the value, and the name at the right; the chosen row is lit ----
+        static float RowHigh(float em) { return em * 2.1f; }
         static inline ImVec2 s_rowAt;            // the next row's top left
         static inline float s_rowWidth = 0, s_valueX = 0, s_valueW = 0;
         static inline bool s_rowLit = false;
@@ -1406,7 +1413,7 @@ namespace
         // A row: the label, then the control drawn at the cursor this leaves.
         static void Row(const char* label, const char* help = nullptr)
         {
-            float em = ImGui::GetFontSize(), h = em * 1.9f, u = std::max(1.0f, em / 16.0f);
+            float em = ImGui::GetFontSize(), h = RowHigh(em), u = std::max(1.0f, em / 16.0f);
             ImVec2 lo = s_rowAt, hi(lo.x + s_rowWidth, lo.y + h);
             s_rowId = ImGui::GetID(label);
             s_rowLabel = label;
@@ -1417,12 +1424,13 @@ namespace
             if (s_rowLit && help)
                 s_hint = help;
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            float split = lo.x + s_rowWidth * 0.43f;
+            const float split = lo.x + s_rowWidth * 0.46f, mid = (lo.y + hi.y) * 0.5f, high = em * 1.72f;
             if (s_rowLit)
-                Marker(dl, ImVec2(lo.x + em * 0.15f, (lo.y + hi.y) * 0.5f), em * 0.42f, kIce);
-            Lettered(dl, em * 1.08f, ImVec2(lo.x + em * 1.1f, (lo.y + hi.y) * 0.5f), s_rowLit ? kIce : kBone, label, split - lo.x - em * 1.3f);
-            s_valueX = split + em * 0.35f;
-            s_valueW = hi.x - s_valueX - em * 0.2f;
+                Art(dl, "stroke", ImVec2(split + em * 0.4f, mid - high * 0.5f), ImVec2(hi.x, mid + high * 0.5f), kRed);
+            Mark(dl, hi.x - em * 0.2f, mid, high * 0.78f, s_rowLit ? kWhite : kMark);
+            Capitals(dl, em * 1.32f, ImVec2(hi.x - em * 1.35f, mid), s_rowLit ? kWhite : kBone, label, hi.x - split - em * 2.0f);
+            s_valueX = lo.x + em * 0.35f;
+            s_valueW = split - s_valueX;
             ImGui::SetCursorScreenPos(ImVec2(s_valueX, lo.y + (h - ImGui::GetFrameHeight()) * 0.5f));
             s_rowAt.y = hi.y + u;
         }
@@ -1467,20 +1475,19 @@ namespace
             }
         }
         static int RowStep() { return s_rowFocus == s_rowId ? s_rowStep : 0; }
-        // lamp: -1 a list, 0 off, 1 on.
-        static void RowValue(const char* text, bool dimmed = false, int lamp = -1)
+        static void RowValue(const char* text, bool dimmed = false)
         {
             float em = ImGui::GetFontSize();
-            const float y = s_rowAt.y - em * 1.9f + em * 0.42f, arrow = em * 1.4f;
+            const float y = s_rowAt.y - std::max(1.0f, em / 16.0f) - RowHigh(em) * 0.5f, arrow = em * 1.4f, size = em * 1.18f;
             const float room = s_valueW - arrow * 2;
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            const ImVec2 lo(s_valueX + arrow, y - em * 0.4f);
-            const float w = Lettered(dl, em * 1.08f, ImVec2(lo.x, y + em * 0.53f), s_rowLit ? kIce : dimmed ? kOff : kBone, text, room);
-            // The arrows, on the lit row. On and Off have one, on the side the value can move to.
-            if (s_rowLit && lamp != 0)
-                Chevron(dl, ImVec2(s_valueX + arrow * 0.5f, y + em * 0.55f), em * 0.30f, -1, kIce);
-            if (s_rowLit && lamp != 1)
-                Chevron(dl, ImVec2(lamp >= 0 ? lo.x + w + arrow * 0.5f : s_valueX + s_valueW - arrow * 0.5f - em * 0.5f, y + em * 0.55f), em * 0.30f, 1, kIce);
+            const float w = std::min(Lettered(nullptr, size, ImVec2(0, 0), 0, text), room);
+            Lettered(dl, size, ImVec2(s_valueX + (s_valueW - w) * 0.5f, y), s_rowLit ? kWhite : dimmed ? kSilver : kValue, text, room);
+            if (s_rowLit)
+            {
+                Chevron(dl, ImVec2(s_valueX + arrow * 0.5f, y), em * 0.42f, -1, kWhite);
+                Chevron(dl, ImVec2(s_valueX + s_valueW - arrow * 0.5f, y), em * 0.42f, 1, kWhite);
+            }
         }
 
         static bool RowCheck(const char* label, bool* v, const char* help = nullptr)
@@ -1492,7 +1499,7 @@ namespace
             changed |= RowStep() != 0;
             if (changed)
                 *v = !*v;
-            RowValue(*v ? "On" : "Off", !*v, *v ? 1 : 0);
+            RowValue(*v ? "On" : "Off", !*v);
             ImGui::PopID();
             return changed;
         }
@@ -1549,7 +1556,7 @@ namespace
             return changed;
         }
 
-        // A worn bar, light as far as the value, and the number at its right.
+        // A bar, red as far as the value, and the number at its right.
         static bool Slider(const char* id, int* v, int lo, int hi, const char* format = "%d")
         {
             float em = ImGui::GetFontSize(), side = em * 0.75f, w = s_valueW - em * 4.6f - side * 2;
@@ -1572,14 +1579,14 @@ namespace
             float x0 = a.x + 2 + grab * 0.5f, x1 = b.x - 2 - grab * 0.5f, y = (a.y + b.y) * 0.5f;
             const float t = float(*v - lo) / float(hi - lo), x = x0 + (x1 - x0) * t, half = em * 0.46f;
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            Art(dl, "bar", ImVec2(x0, y - half), ImVec2(x1, y + half), kTrack);
-            dl->PushClipRect(ImVec2(x0, y - half * 2), ImVec2(x, y + half * 2), true);
-            Art(dl, "bar", ImVec2(x0, y - half), ImVec2(x1, y + half), s_rowLit ? kRed : kBone);
-            dl->PopClipRect();
+            const float thick = em * 0.17f;
+            dl->AddRectFilled(ImVec2(x0 + 1, y - thick + 1), ImVec2(x1 + 1, y + thick + 1), IM_COL32(0, 0, 0, 130));
+            dl->AddRectFilled(ImVec2(x0, y - thick), ImVec2(x1, y + thick), kTrack);
+            dl->AddRectFilled(ImVec2(x0, y - thick), ImVec2(x, y + thick), kRed);
+            dl->AddRectFilled(ImVec2(x - em * 0.2f, y - half), ImVec2(x + em * 0.2f, y + half), kWhite);
             char text[32];
             std::snprintf(text, sizeof(text), format, *v);
-            const float tw = Lettered(nullptr, em * 1.08f, a, 0, text);
-            Lettered(dl, em * 1.08f, ImVec2(s_valueX + s_valueW - em * 0.75f - tw, y), s_rowLit ? kIce : kBone, text);
+            Lettered(dl, em * 1.18f, ImVec2(b.x + em * 0.9f, y), s_rowLit ? kWhite : kValue, text);
             return changed;
         }
 
@@ -1599,6 +1606,8 @@ namespace
         {
             Row(label, help);
             ImGui::PushID(label);
+            const float wide = Lettered(nullptr, ImGui::GetFontSize() * 1.04f, ImVec2(0, 0), 0, button) + ImGui::GetFontSize() * 2.4f;
+            ImGui::SetCursorScreenPos(ImVec2(s_valueX + (s_valueW - wide) * 0.5f, ImGui::GetCursorScreenPos().y - ImGui::GetFontSize() * 0.12f));
             bool pressed = CutButton(button, true);
             RowItem();
             ImGui::PopID();
@@ -1615,7 +1624,7 @@ namespace
             s_rowAt.y = ImGui::GetItemRectMax().y + em * 0.35f;
         }
 
-        // A pop-up: the torn box behind what follows (its window draws no background).
+        // A pop-up: the dark box behind what follows (its window draws no background).
         static void Brackets()
         {
             const ImVec2 a = ImGui::GetWindowPos(), s = ImGui::GetWindowSize();
@@ -1626,7 +1635,7 @@ namespace
                 Panel(dl, a, ImVec2(a.x + s.x, a.y + s.y), em);
             dl->PopClipRect();
         }
-        // Its name, on a pull of the brush.
+        // Its name, on a bar.
         static void Title(ImDrawList* dl, ImVec2 lo, ImVec2 hi, float em, const char* text)
         {
             const float size = em * 1.5f, room = hi.x - lo.x - em * 5.0f, w = std::min(Lettered(nullptr, size, lo, 0, text), room), y = lo.y + em * 1.7f;
@@ -1888,14 +1897,13 @@ namespace
             if (!BeginRows("general"))
                 return;
             {
-                static const int kIds[] = { 0, 1, 4, 5, 6 };
-                static const char* kNames[] = { "Automatic (Windows)", "English", "Fran\xC3\xA7" "ais",
-                                                "Espa\xC3\xB1" "ol", "Italiano" };
+                static const int kIds[] = { 0, 1, 3, 6 };
+                static const char* kNames[] = { "Automatic (Windows)", "English", "Deutsch", "Italiano" };
                 int setting = sotl::options::LanguageSetting(), pick = 0;
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < 4; i++)
                     if (kIds[i] == setting)
                         pick = i;
-                if (RowCombo("Language", &pick, kNames, 5, "Text in the menus and subtitles. Takes effect at the next start."))
+                if (RowCombo("Language", &pick, kNames, 4, "Text in the menus and subtitles. Takes effect at the next start."))
                     sotl::options::SetLanguage(kIds[pick]);
             }
 #if GAME_DWG3
@@ -1931,7 +1939,7 @@ namespace
                 return;
 #endif
             bool skip = sotl::options::SkipIntro();
-            if (RowCheck(GAME_DTR ? "Skip the startup logos" : "Skip intro movies", &skip, "Straight to the title screen once the game has loaded."))
+            if (RowCheck("Skip the startup logos", &skip, "Straight to the title screen once the game has loaded."))
                 sotl::options::SetSkipIntro(skip);
             bool backups = sotl::options::SaveBackups();
             if (RowCheck("Back up saves at start", &backups,
@@ -2087,7 +2095,7 @@ namespace
 #elif GAME_FR
                 Row("Field of view", "Horizontal, in degrees at 16:9 (wider screens see more at the sides). 52 is the game's own.");
 #else
-                Row("Field of view", GAME_DTR ? "Horizontal, in degrees at 16:9. 65 is the game's own; cutscenes keep their framing." : "Horizontal, in degrees at 16:9. 83 is the game's own; cutscenes keep their framing.");
+                Row("Field of view", GAME_SOTL ? "Horizontal, in degrees at 16:9. 70 is the game's own; story scenes keep their framing." : "Horizontal, in degrees at 16:9. 83 is the game's own; cutscenes keep their framing.");
 #endif
                 Slider("##camfov", &pick, sotl::options::kMinCameraFov, sotl::options::kMaxCameraFov, "%d\xC2\xB0");
                 if (pick != fov)
@@ -2135,7 +2143,7 @@ namespace
                 return;
             bool fx30 = sotl::options::Effects30();
             if (RowCheck("Effects at 30 FPS", &fx30,
-                         "Above 30 FPS: sparks and other particle effects (the glaive hitting walls) update 30 times a second, "
+                         "Above 30 FPS: sparks and other particle effects update 30 times a second, "
                          "as the game was made for. Off: every frame (can flash on screen at high frame rates)."))
                 sotl::options::SetEffects30(fx30);
             for (int i = 0; i < sotl::gamesettings::SwitchCount(); i++)
@@ -2165,7 +2173,7 @@ namespace
                 Slider("##motion", &e.motion, 0, 100, "%d%%");
                 Row("Distance blur", "How blurred things far away are. 100% is the game's own.");
                 Slider("##distance", &e.distance, 0, 100, "%d%%");
-                Row("Colour effects", "The colours of Shadow's eyes, focus mode and story moments. 100% is the game's own.");
+                Row("Colour effects", "The colour look of each level and story moment. 100% is the game's own.");
                 Slider("##coloureffects", &e.colour, 0, 100, "%d%%");
                 Row("Camera shake", "How much hits and explosions shake the camera. 100% is the game's own.");
                 Slider("##shake", &e.shake, 0, 100, "%d%%");
@@ -2641,13 +2649,12 @@ namespace
 
         void DrawSettings(ImGuiIO& io, float scale)
         {
-            // In the look of the game's own menus (Drawing, above): the open section's name, the
-            // sections in a list at the left (the controller's "ring" in the code below), the
-            // options in the torn box, a line of help and the buttons under it.
+            // In the look of the game's own menus (Drawing, above): the sections along the top (the
+            // controller's "ring" in the code below), the options at the right under the open one's
+            // name, a line of help and the buttons at the foot. It has the middle 16:9 of the screen.
             ApplyStyle(scale);
             const float em = ImGui::GetFontSize(), u = std::max(1.0f, em / 16.0f);
-            ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(0, 0, 0, 70));   // the game steps back
-            ImVec2 size(std::min(em * 56, io.DisplaySize.x * 0.97f), std::min(em * 33, io.DisplaySize.y * 0.95f));
+            ImVec2 size(std::min(io.DisplaySize.x, io.DisplaySize.y * 16 / 9), io.DisplaySize.y);
             // In the middle, on opening and whenever the screen (or the text) changes size.
             static ImVec4 placed;
             bool moved = placed.x != io.DisplaySize.x || placed.y != io.DisplaySize.y || placed.z != size.x || placed.w != size.y;
@@ -2698,7 +2705,7 @@ namespace
 #if GAME_DWG3
                 { "Cheats", "God mode, infinite SP and infinite boost, for each player.", [&] { TabCheats(); } },
 #endif
-#if GAME_DTR
+#if GAME_DTR || GAME_SOTL
                 { "Cheats", "All off unless you turn them on. They work at once.", [&] { TabCheats(); } },
 #endif
 #if GAME_AFRO
@@ -2724,40 +2731,41 @@ namespace
             // On a screen too small for it the page is squeezed; everything keeps its place on it.
             const float ex = size.x / 56, ey = size.y / 33;
             auto at = [&](float x, float y) { return ImVec2(wp.x + x * ex, wp.y + y * ey); };
-            const ImVec2 bodyLo = at(17.6f, 6.0f), bodyHi = at(53.4f, 27.2f);
+            const ImVec2 bodyLo = at(28.6f, 7.0f), bodyHi = at(53.8f, 27.4f);
 
             // ---- The page and its heading ----
-            Art(dl, "menu", wp, we);
+            dl->PushClipRectFullScreen();
+            Art(dl, "menu", ImVec2(0, 0), io.DisplaySize);
+            dl->PopClipRect();
             {
-                Lettered(dl, em * 2.7f, at(17.4f, 3.6f), kWhite, sections[s_tabCurrent].name, 26 * ex);
-                const float wide = Lettered(nullptr, em * 0.92f, wp, 0, "Recompiled for PC  " SOTL_VERSION_SHOWN);
-                Lettered(dl, em * 1.7f, at(3.2f, 3.0f), kBone, "Spec Ops", 13 * ex);
-                Lettered(dl, em * 1.02f, at(3.3f, 4.55f), kRed, "Retribution", 13 * ex);
-                Lettered(dl, em * 0.92f, ImVec2(at(50.8f, 0).x - wide, at(0, 4.1f).y), kSilver, "Recompiled for PC  " SOTL_VERSION_SHOWN);
+                Capitals(dl, em * 2.2f, at(53.5f, 5.4f), kHeading, sections[s_tabCurrent].name, 0, s_wornFont);
+                Lettered(dl, em * 1.1f, at(2.1f, 29.2f), kWhite, "Spec Ops: The Line Recompiled  " SOTL_VERSION_SHOWN);
                 const float close = em * 1.6f;
-                const ImVec2 x = at(52.6f, 3.6f);
+                const ImVec2 x = at(53.6f, 1.6f);
                 ImGui::SetCursorScreenPos(ImVec2(x.x - close * 0.5f, x.y - close * 0.5f));
                 ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
                 if (ImGui::InvisibleButton("##close", ImVec2(close, close)))
                     open = false;
                 ImGui::PopItemFlag();
                 const ImU32 col = ImGui::IsItemHovered() ? kIce : kWhite;
-                const float d = em * 0.38f;
-                dl->AddLine(ImVec2(x.x - d, x.y - d), ImVec2(x.x + d, x.y + d), col, 3 * u);
-                dl->AddLine(ImVec2(x.x + d, x.y - d), ImVec2(x.x - d, x.y + d), col, 3 * u);
+                const float d = em * 0.36f;
+                dl->AddLine(ImVec2(x.x - d, x.y - d), ImVec2(x.x + d, x.y + d), col, 2 * u);
+                dl->AddLine(ImVec2(x.x + d, x.y - d), ImVec2(x.x - d, x.y + d), col, 2 * u);
             }
 
-            // ---- The sections; the chosen one in red, with the arrow ----
-            const float pitch = 2.5f * ey;
-            auto itemAt = [&](int i) { return at(4.2f, 7.6f + float(i) * 2.5f); };   // its middle, where its name starts
+            // ---- The sections, along the top; the open one on red ----
+            float tab = at(2.1f, 0).x;
+            const float tabY = at(0, 1.6f).y, tabHigh = em * 1.85f;
             const int litBefore = s_sectionLit;
             s_sectionLit = -1;
             for (int i = 0; i < count; i++)
             {
-                const ImVec2 name = itemAt(i);
-                ImGui::SetCursorScreenPos(ImVec2(name.x - em * 1.8f, name.y - pitch * 0.45f));
+                const float nameW = Letters(nullptr, em * 1.36f, ImVec2(0, 0), 0, sections[i].name, 0, true);
+                const ImVec2 lo(tab - em * 0.55f, tabY - tabHigh * 0.5f), hi(tab + nameW + em * 0.55f, tabY + tabHigh * 0.5f);
+                tab += nameW + em * 1.65f;
+                ImGui::SetCursorScreenPos(lo);
                 ImGui::PushID(i);
-                if (ImGui::InvisibleButton("section", ImVec2(em * 13.0f, pitch * 0.9f)))
+                if (ImGui::InvisibleButton("section", ImVec2(hi.x - lo.x, hi.y - lo.y)))
                 {
                     s_tabCurrent = i;
                     if (io.NavVisible)   // picked with a controller: on to its options
@@ -2786,12 +2794,11 @@ namespace
                 if (hot)
                     s_hint = sections[i].hint;
                 if (on)
-                    Marker(dl, ImVec2(name.x - em * 1.05f, name.y), em * 0.6f, hot ? kIce : kRed);
-                Lettered(dl, em * 1.55f, name, on ? (hot ? kIce : kRed) : hot ? kWhite : kBone, sections[i].name, 12.0f * ex);
+                    Art(dl, "bar", lo, hi, focus ? kIce : kRed);
+                Letters(dl, em * 1.36f, ImVec2(lo.x + em * 0.55f, tabY), on || hot ? kWhite : kSilver, sections[i].name, 0, true);
             }
 
-            // ---- The options, in the dark panel ----
-            Panel(dl, bodyLo, bodyHi, em, 150);
+            // ---- The options ----
             ImGui::SetCursorScreenPos(ImVec2(bodyLo.x, bodyLo.y + em * 0.3f));
             ImGui::PushID(s_tabCurrent);   // each section keeps its own scroll position
             if (ImGui::BeginChild("options", ImVec2(bodyHi.x - bodyLo.x, bodyHi.y - bodyLo.y - em * 0.5f), false,
@@ -2808,18 +2815,16 @@ namespace
             // ---- The help line, under the panel ----
             {
                 const char* hint = s_hint ? s_hint : sections[s_tabCurrent].hint;
-                const float room = 36 * ex;
-                ImFont* font = ImGui::GetFont();
-                float ts = em * 1.0f;
-                const float w = Measure(font, ts, hint).x;
+                float ts = em * 1.12f;
+                const float w = Lettered(nullptr, ts, wp, 0, hint), room = 48 * ex;
                 if (w > room)
                     ts *= room / w;
-                dl->AddText(font, ts, ImVec2(at(17.6f, 0).x, at(0, 28.6f).y - ts * 0.55f), kHelpInk, hint);
+                Lettered(dl, ts, ImVec2(at(52.4f, 0).x - std::min(w, room), at(0, 28.6f).y), kHelpInk, hint);
             }
 
             // ---- The foot: what it can do, and the buttons ----
-            const float footY = at(0, 30.7f).y;   // its middle
-            ImGui::SetCursorScreenPos(ImVec2(at(2.4f, 0).x, footY - em * 0.87f));
+            const float footY = at(0, 31.2f).y;   // its middle
+            ImGui::SetCursorScreenPos(ImVec2(at(2.1f, 0).x, footY - em * 0.87f));
             if (CutButton("Reset to defaults"))
                 ImGui::OpenPopup("Reset all options?");
             Stop(0);
@@ -2845,10 +2850,10 @@ namespace
                     }
                 if (prompts == 3 || (prompts == 0 && sotl::KeyboardInUse()))
                     pad = false;
-                float y = footY, x = at(53.8f, 0).x, ts = em * 1.0f;
+                float y = footY, x = at(52.4f, 0).x, ts = em * 1.18f;
                 auto words = [&](const char* text) {   // right to left
                     x -= Lettered(nullptr, ts, wp, 0, text);
-                    Lettered(dl, ts, ImVec2(x, y), kBone, text);
+                    Lettered(dl, ts, ImVec2(x, y), kWhite, text);
                     x -= em * 0.4f;
                 };
                 auto key = [&](const char* name) {   // the same buttons as in the game

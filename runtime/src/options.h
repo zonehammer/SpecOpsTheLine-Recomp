@@ -85,7 +85,7 @@ namespace sotl::options
     void SetInfiniteTequila(bool v);
     bool FastBombs();
     void SetFastBombs(bool v);
-    // Fracture: particle effects (sparks, the glaive's hits) updated at most
+    // Fracture: particle effects (sparks) updated at most
     // 30 times a second above 30 FPS (ds_effects.cpp), sotl.ini effects_30fps.
     bool Effects30();
     void SetEffects30(bool v);
@@ -220,8 +220,8 @@ namespace sotl::options
     void SetHideBorders(bool v);
     // The game's motion blur, depth of field and camera shake (with its film
     // shake), on as designed (sotl.ini motion_blur / depth_of_field / camera_shake).
-    // The game's language (Xbox language id: 1 English, 3 German, 4 French,
-    // 5 Spanish, 6 Italian - the five on the disc); sotl.ini language, 0 = the
+    // The game's language (the console's number for it: 1 English, 3 German,
+    // 6 Italian, the three on the disc); sotl.ini language, 0 = the
     // Windows language when it is one of those, else English. Restart.
     int Language();
     int LanguageSetting();

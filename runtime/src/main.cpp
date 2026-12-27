@@ -6,7 +6,6 @@
 //         Default: game/extracted, searched from the current folder upwards.
 // --hdd   writable folder for save data and cache. Default: <game>/../hdd
 // --log   log file. Default: sotl.log in the current folder.
-#include "../../launcher/gameart.h"
 #include "sotl_version.h"
 #include "game.h"
 #include <cstdlib>
@@ -195,7 +194,6 @@ int main(int argc, char** argv)
         return 1;
     }
     gameDir = fs::absolute(gameDir);
-    sotl::gameart::Disc() = gameDir;   // the F1 menu's letters
     if (hddDir.empty())
         hddDir = gameDir.parent_path() / "hdd";
     hddDir = fs::absolute(hddDir);

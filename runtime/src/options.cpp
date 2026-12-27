@@ -312,7 +312,7 @@ namespace sotl::options
         std::fprintf(f, "camera_fov = %d\n", s_cameraFov.load());
 #endif
 #if !GAME_AFRO && !GAME_DTR && !GAME_SOTL
-        std::fprintf(f, "# effects_30fps: 1 = above 30 FPS, update particle effects (sparks, glaive hits) 30 times a second, as the game expects\n");
+        std::fprintf(f, "# effects_30fps: 1 = above 30 FPS, update particle effects (sparks) 30 times a second, as the game expects\n");
         std::fprintf(f, "effects_30fps = %d\n", s_effects30.load());
 #endif
         std::fprintf(f, "# achievement_popups: show \"Achievement unlocked\" pop-ups (1) or not (0)\n");
@@ -428,7 +428,7 @@ namespace sotl::options
         std::fprintf(f, "motion_blur = %d\ndepth_of_field = %d\ncamera_shake = %d\n", s_motionBlur.load(), s_depthOfField.load(),
                      s_cameraShake.load());
 #endif
-        std::fprintf(f, "# language: 0 = Windows' language if the game has it, else English; 1 = English, 4 = French, 5 = Spanish, 6 = Italian (text and speech; restart)\n");
+        std::fprintf(f, "# language: 0 = Windows' language if the game has it, else English; 1 = English, 3 = German, 6 = Italian (text and subtitles; restart)\n");
         std::fprintf(f, "language = %d\n", s_language.load());
         std::fprintf(f, "# shader_preload: 1 = build every cached shader before the first frame (slower start, no pop-in); 0 = build them in the background while the game starts\n");
         std::fprintf(f, "shader_preload = %d\n", s_shaderPreload.load());
@@ -986,14 +986,12 @@ namespace sotl::options
         switch (windows)
         {
         case 0x07: return 3;   // German
-        case 0x0C: return 4;   // French
-        case 0x0A: return 5;   // Spanish
         case 0x10: return 6;   // Italian
         default: return 1;     // English
         }
     }
     int LanguageSetting() { return s_language.load(std::memory_order_relaxed); }
-    void SetLanguage(int v) { s_language = (v == 1 || (v >= 3 && v <= 6)) ? v : 0; Save(); }
+    void SetLanguage(int v) { s_language = (v == 1 || v == 3 || v == 6) ? v : 0; Save(); }
     bool MotionBlur() { return s_motionBlur.load(std::memory_order_relaxed) != 0; }
     void SetMotionBlur(bool v) { s_motionBlur = v; Save(); }
     bool DepthOfField() { return s_depthOfField.load(std::memory_order_relaxed) != 0; }

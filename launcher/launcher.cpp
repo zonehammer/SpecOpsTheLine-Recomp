@@ -349,10 +349,9 @@ namespace
         return h;
     }
     // A section with more rows than the panel holds: they go closer together.
-    void Tighten()
+    void Tighten(const std::vector<HWND>& rows)
     {
         using namespace sotl::ui;
-        const auto& rows = s_sections.back().rows;
         const float pitch = std::min(kRowH, kPanelH / float(rows.size()));
         for (size_t i = 0; i < rows.size(); i++)
         {
@@ -404,6 +403,7 @@ namespace
         SendMessageW(s_window, WM_SETREDRAW, TRUE, 0);
         if (s_help)
             SetWindowTextW(s_help, s_sectionHelp.c_str());
+        PaintHeading(s_sections[size_t(s_section)].name);
         RedrawWindow(s_window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_ERASE);
     }
 
@@ -497,9 +497,9 @@ namespace
         s_ini.Set("async_shaders", Checked(kAsyncShaders));
         s_ini.Set("shader_preload", Checked(kShaderPreload));
         {
-            static const int kLanguageIds[] = { 0, 1, 4, 5, 6 };
+            static const int kLanguageIds[] = { 0, 1, 3, 6 };
             int pick = Selected(kLanguage);
-            s_ini.Set("language", kLanguageIds[pick >= 0 && pick < 5 ? pick : 0]);
+            s_ini.Set("language", kLanguageIds[pick >= 0 && pick < 4 ? pick : 0]);
         }
         s_ini.SetString("monitor", ChosenMonitor(Selected(kMonitor)));
         if (!s_ini.Save(s_iniPath))
@@ -1409,12 +1409,12 @@ namespace
         using sotl::ui::Kind;
         AddSection(L"General", L"Language, button prompts and saves.");
         {
-            static const int kLanguageIds[] = { 0, 1, 4, 5, 6 };
+            static const int kLanguageIds[] = { 0, 1, 3, 6 };
             int lang = ini.Get("language", 0), pick = 0;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
                 if (kLanguageIds[i] == lang)
                     pick = i;
-            Combo(kLanguage, L"Language", { L"Automatic (Windows)", L"English", L"Français", L"Español", L"Italiano" }, pick,
+            Combo(kLanguage, L"Language", { L"Automatic (Windows)", L"English", L"Deutsch", L"Italiano" }, pick,
                   L"Text in the menus and subtitles.");
         }
         Combo(kPrompts, L"Button prompts", { L"Automatic", L"A B X Y", L"PlayStation", L"Keyboard / mouse" }, clampIni("button_prompts", 0, 0, 3),
@@ -1438,8 +1438,8 @@ namespace
         Check(kWideScenes, L"Wide story scenes", ini.Get("ultrawide_scenes", 1) != 0,
               L"Off: story scenes stay 16:9. The sets of a few end just outside the original picture.");
         // As options.h (kGameCameraFov, kMinCameraFov, kMaxCameraFov).
-        Slider(kFov, L"Field of view", 60, 110, clampIni("field_of_view", 65, 60, 110), L"\u00B0",
-               L"Horizontal, in degrees at 16:9. 65 is the game's own; cutscenes keep their framing.");
+        Slider(kFov, L"Field of view", 60, 110, clampIni("field_of_view", 70, 60, 110), L"\u00B0",
+               L"Horizontal, in degrees at 16:9. 70 is the game's own; cutscenes keep their framing.");
         Slider(kAimView, L"View while aiming", 80, 200, clampIni("aim_view", 100, 80, 200), L"%",
                L"100% is the game's own zoom. Higher zooms in less while you hold aim.");
         Check(kVsync, L"V-Sync", ini.Get("vsync", 0) != 0, L"No tearing. Turn off for G-Sync / FreeSync.");
@@ -1459,9 +1459,9 @@ namespace
         AddSection(L"Effects", L"The game's own blur, glow and shake, and looks laid over the picture.");
         Slider(kBloom, L"Glow", 0, 100, clampIni("bloom", 100, 0, 100), L"%", L"The glow round bright things. 100% is the game's own.");
         Slider(kMotion, L"Motion blur", 0, 100, clampIni("motion_strength", 50, 0, 100), L"%", L"How much a moving camera blurs the picture. 100% is the game's own.");
-        Slider(kDof, L"Distance blur", 0, 100, clampIni("dof_strength", 50, 0, 100), L"%", L"How blurred things far away are. 100% is the game's own.");
+        Slider(kDof, L"Distance blur", 0, 100, clampIni("dof_strength", 100, 0, 100), L"%", L"How blurred things far away are. 100% is the game's own.");
         Slider(kColourFx, L"Colour effects", 0, 100, clampIni("colour_strength", 100, 0, 100), L"%",
-               L"The colours of Shadow's eyes, focus mode and story moments. 100% is the game's own.");
+               L"The colour look of each level and story moment. 100% is the game's own.");
         Slider(kShake, L"Camera shake", 0, 100, clampIni("shake_strength", 100, 0, 100), L"%", L"How much hits and explosions shake the camera. 100% is the game's own.");
         Combo(kScreenFilter, L"Screen filter", { L"Off", L"Film Grit (film grain)", L"Cold Front (drained, red kept)", L"Comic Ink", L"Arcade (CRT)",
                                                  L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)),
@@ -1517,11 +1517,13 @@ namespace
         Button(kAchievements, L"Achievements", L"Show", L"What you have unlocked so far.");
 
         sotl::ui::Make(s_window, Kind::Help, kHelp, L"", sotl::ui::kHelpX, sotl::ui::kHelpY, sotl::ui::kHelpW, sotl::ui::kHelpH);
-        sotl::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 60, 960, 330, 66,
+        sotl::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 1482, 998, 360, 48,
                       L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
-        sotl::ui::Make(s_window, Kind::Note, kUpdateText, L"", 560, 972, 900, 34);
-        sotl::ui::Make(s_window, Kind::Note, kStatus, L"", 560, 1008, 900, 34);
-        sotl::ui::Make(s_window, Kind::Play, kPlay, L"Play", 1500, 956, 360, 100, L"Saves your settings and starts Spec Ops: The Line.");
+        sotl::ui::Make(s_window, Kind::Note, kUpdateText, L"", 420, 1030, 900, 30);
+        sotl::ui::Make(s_window, Kind::Note, kStatus, L"", 420, 996, 900, 30);
+        sotl::ui::Make(s_window, Kind::Play, kPlay, L"Play", 1392, 908, 450, 78, L"Saves your settings and starts Spec Ops: The Line.");
+        for (const Section& section : s_sections)
+            Tighten(section.rows);
         for (int i = int(s_sections.size()); i-- > 0;)   // the sections come first for Tab and the arrow keys
             SetWindowPos(Item(kTabFirst + i), HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         ShowSection(0);
@@ -1666,7 +1668,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     s_dir = fs::path(self).parent_path();
     s_iniPath = s_dir / "sotl.ini";
     s_gameDir = FindGame();
-    sotl::gameart::Disc() = s_gameDir;   // the game's own letters
     s_hddDir = s_gameDir.empty() ? s_dir / "game" / "hdd" : s_gameDir.parent_path() / "hdd";
     // First start (no sotl.ini yet): resolution and anti-aliasing to suit the
     // graphics card, rather than the same for every PC.

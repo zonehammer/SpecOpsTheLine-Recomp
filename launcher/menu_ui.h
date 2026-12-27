@@ -1,8 +1,7 @@
 // The launcher's window, in the same style as the F1 menu in the game (xenia_bridge.cpp,
-// DrawSettings), after Spec Ops: The Line's own menus: torn black ink over a dark picture,
-// worn narrow letters in off-white (the game's own, gameart.h, from the player's disc), the chosen
-// one in red with an arrow before it. The pictures are made by tools/make_menu_art.py
-// (launcher/art) and are inside the exe.
+// DrawSettings), after Spec Ops: The Line's own menus: dark smoke over the picture, narrow capitals
+// in sand (gameart.h) set to the right, the chosen line on a rust red bar with a white mark at its
+// end. The pictures are made by tools/make_menu_art.py (launcher/art) and are inside the exe.
 // Positions are in units of a 1920 x 1080 page; K() scales them to the window.
 //
 // Every option is one child control of the class below, so Tab, the arrow keys and
@@ -35,11 +34,11 @@ namespace sotl::ui
     enum class Kind { Tab, List, Check, Slider, Button, Foot, Play, Help, Note };
 
     constexpr wchar_t kClass[] = L"SOTLRow";
-    // The colours of the game's menus, as the F1 menu's: ink, old paper and red.
-    constexpr COLORREF kBlack = RGB(0, 0, 0), kCoal = RGB(12, 11, 11), kSilver = RGB(172, 170, 148), kSilverDim = RGB(112, 110, 98),
-                       kBone = RGB(228, 226, 194), kOff = RGB(98, 96, 88), kWhite = RGB(255, 255, 246), kIce = RGB(240, 34, 52),
-                       kBlood = RGB(128, 12, 26), kRed = RGB(204, 22, 44), kTrack = RGB(84, 82, 74),
-                       kHelpInk = RGB(214, 212, 196);   // the help line
+    // The colours of the game's menus, as the F1 menu's: sand on smoke, and rust red.
+    constexpr COLORREF kBlack = RGB(0, 0, 0), kCoal = RGB(20, 19, 19), kSilver = RGB(176, 170, 150), kSilverDim = RGB(128, 123, 108),
+                       kBone = RGB(208, 201, 175), kHeading = RGB(186, 179, 154), kOff = RGB(104, 100, 90), kWhite = RGB(255, 255, 255),
+                       kIce = RGB(214, 62, 24), kRed = RGB(178, 42, 12), kTrack = RGB(74, 70, 66), kMark = RGB(40, 33, 31),
+                       kHelpInk = RGB(214, 212, 204);   // the help line
 
     inline float s_k = 0.5625f;   // pixels per unit of the 1920 x 1080 layout
     inline int K(float v) { return int(std::lround(v * s_k)); }
@@ -137,11 +136,15 @@ namespace sotl::ui
             g->FillRectangle(&brush, x, y, w_, h_);
         }
         // The arrow at either side of a value.
-        void Chevron(float x, float y, float s, int dir, COLORREF c, float a = 1)
+        void Chevron(float x, float y, float s, int dir, COLORREF c)
         {
-            Gdiplus::Pen pen(C(c, a), std::max(1.5f, s * 0.30f));
-            const Gdiplus::PointF p[3] = { { x - dir * s * 0.35f, y - s * 0.8f }, { x + dir * s * 0.35f, y }, { x - dir * s * 0.35f, y + s * 0.8f } };
-            g->DrawLines(&pen, p, 3);
+            for (int i = 0; i < 2; i++)
+            {
+                const float o = i ? 0.0f : std::max(1.0f, s * 0.12f);
+                Gdiplus::SolidBrush brush(C(i ? c : kBlack, i ? 1.0f : 0.6f));
+                const Gdiplus::PointF p[3] = { { x - dir * s * 0.5f + o, y - s * 0.8f + o }, { x + dir * s * 0.5f + o, y + o }, { x - dir * s * 0.5f + o, y + s * 0.8f + o } };
+                g->FillPolygon(&brush, p, 3);
+            }
         }
         // One of launcher/art's pictures, stretched over the space; the white ones take a colour.
         void Art(const wchar_t* name, float x, float y, float w_, float h_, COLORREF c = RGB(255, 255, 255), float a = 1)
@@ -157,29 +160,24 @@ namespace sotl::ui
             g->SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
             g->DrawImage(bitmap, Gdiplus::RectF(x, y, w_, h_), 0, 0, float(bitmap->GetWidth()), float(bitmap->GetHeight()), Gdiplus::UnitPixel, &how);
         }
-        // Before the chosen item: the menus' arrow.
-        void Marker(float x, float y, float s, COLORREF c = kRed)
+        // The chosen line's bar, solid at its right end.
+        void Lit(float x, float y, float w_, float h_, COLORREF c = kRed) { Art(L"ART_STROKE", x, y, w_, h_, c); }
+        // The mark at a line's end, x: its right side.
+        void Mark(float x, float mid, float high, COLORREF c) { Rect(x - high * 0.33f, mid - high / 2, high * 0.33f, high, c); }
+        // A slider: a bar, red as far as its value, and its handle.
+        void Bar(float x, float y, float w_, float t, float k, bool enabled)
         {
-            Gdiplus::SolidBrush brush(C(c));
-            const Gdiplus::PointF p[3] = { { x, y - s * 0.72f }, { x + s * 1.25f, y }, { x, y + s * 0.72f } };
-            g->FillPolygon(&brush, p, 3);
+            Rect(x + k, y - 4 * k + k, w_, 8 * k, kBlack, 0.5f);
+            Rect(x, y - 4 * k, w_, 8 * k, kTrack);
+            Rect(x, y - 4 * k, w_ * t, 8 * k, enabled ? kRed : kOff);
+            Rect(x + w_ * t - 5 * k, y - 12 * k, 10 * k, 24 * k, enabled ? kWhite : kOff);
         }
-        // A list's chosen line: one pull of the brush.
-        void Lit(float x, float y, float w_, float h_, float a = 1) { Art(L"ART_STROKE", x, y, w_, h_, kBlood, a); }
-        // A slider: a worn bar, light as far as its value.
-        void Bar(float x, float y, float w_, float h_, float t, bool lit)
+        // A button beside an option.
+        void Plate(float x, float y, float w_, float h_, bool hot, bool enabled = true)
         {
-            Art(L"ART_BAR", x, y - h_ / 2, w_, h_, kTrack);
-            g->SetClip(Gdiplus::RectF(x - 1, y - h_, w_ * t + 1, h_ * 2));
-            Art(L"ART_BAR", x, y - h_ / 2, w_, h_, lit ? kRed : kBone);
-            g->ResetClip();
+            Art(L"ART_BAR", x, y, w_, h_, !enabled ? kTrack : hot ? kRed : RGB(58, 53, 49), enabled ? 1.0f : 0.5f);
         }
-        // A button: a pull of the brush in ink, red when chosen (or for the main one).
-        void Plate(float x, float y, float w_, float h_, bool hot, bool enabled = true, bool main = false)
-        {
-            Art(L"ART_STROKE", x, y, w_, h_, !enabled ? kTrack : main ? (hot ? kIce : kRed) : hot ? kRed : RGB(34, 32, 31), enabled ? 1.0f : 0.5f);
-        }
-        // One of the game's letters, x, y: the pen on the line; z: its size to the one it was drawn at.
+        // One letter, x, y: the pen on the line; z: its size to the one it was drawn at.
         void Letter(const gameart::Glyph& f, float x, float y, float z, COLORREF c, float a)
         {
             Finish();
@@ -188,8 +186,7 @@ namespace sotl::ui
         }
     };
 
-    // ---- Lettering: the game's own worn letters; for help and notes, and without the disc, Arial
-    // Bold, narrowed: on every Windows, and the same letters as Arial Narrow. ----
+    // ---- Lettering: gameart.h's; for a text it lacks a letter of, Arial Bold, narrowed. ----
     constexpr float kNarrow = 0.82f;
     inline Gdiplus::Font& Font(float px)
     {
@@ -216,11 +213,11 @@ namespace sotl::ui
         }
         return *f;
     }
-    struct Style { float size; bool plain = false; };   // units; plain: small print, not the game's letters
-    // The game's letters, when they are there and have all of the text.
+    struct Style { float size; bool worn = false; };   // units; worn: scratched, for a heading
+    // Our letters, when they are there and have all of the text.
     inline const gameart::Face* GameFace(const std::wstring& text, const Style& s)
     {
-        const gameart::Face* face = s.plain ? nullptr : gameart::Get().For(s.size * s_k * 1.06f);
+        const gameart::Face* face = s.worn && gameart::Get().worn.em ? &gameart::Get().worn : gameart::Get().For(s.size * s_k * 1.06f);
         for (wchar_t c : text)
             if (face && (c < 32 || c > 255 || !face->glyph[size_t(c)].there))
                 return nullptr;
@@ -228,7 +225,7 @@ namespace sotl::ui
     }
     inline float Width(const std::wstring& given, const Style& s)
     {
-        const std::wstring text = s.plain ? given : gameart::Plain(given);
+        const std::wstring text = gameart::Plain(given);
         if (const gameart::Face* face = GameFace(text, s))
         {
             float steps = 0;
@@ -244,7 +241,7 @@ namespace sotl::ui
     // y is the middle of the capitals; smaller if it is wider than `room` (0: no limit). Returns the width.
     inline float Text(Canvas& c, Style s, float x, float y, float room, COLORREF col, const std::wstring& given, UINT align = TA_LEFT, float a = 1)
     {
-        const std::wstring text = s.plain ? given : gameart::Plain(given);
+        const std::wstring text = gameart::Plain(given);
         float w = Width(text, s);
         while (room > 0 && w > room && s.size > 15)
             s.size -= 1, w = Width(text, s);
@@ -252,12 +249,17 @@ namespace sotl::ui
         if (const gameart::Face* face = GameFace(text, s))
         {
             const float z = s.size * s_k * 1.06f / face->em, foot = std::round(y + s.size * s_k * 0.38f);
-            for (wchar_t ch : text)
+            const float drop = std::max(1.0f, s.size * s_k * 0.05f), start = x;
+            for (const bool shade : { true, false })
             {
-                const gameart::Glyph& g = face->glyph[size_t(ch)];
-                if (ch != L' ')
-                    c.Letter(g, x, foot, z, col, a);
-                x += g.step * z;
+                x = start;
+                for (wchar_t ch : text)
+                {
+                    const gameart::Glyph& g = face->glyph[size_t(ch)];
+                    if (ch != L' ')
+                        shade ? c.Letter(g, x + drop, foot + drop, z, kBlack, a * 0.7f) : c.Letter(g, x, foot, z, col, a);
+                    x += g.step * z;
+                }
             }
             return w;
         }
@@ -275,16 +277,23 @@ namespace sotl::ui
         return w;
     }
 
-    // ---- The page behind it all ----
-    constexpr float kPanelX = 806, kPanelY = 398, kPanelH = 506, kRowW = 1062, kRowH = 54;
-    // Where a row's value starts and how wide it is; how long a slider is.
-    constexpr float kValueX = 440, kValueW = 606, kSliderX = kValueX + 40, kSliderW = 440;
+    inline std::wstring Upper(std::wstring text)
+    {
+        for (wchar_t& c : text)
+            c = c < 128 ? wchar_t(towupper(c)) : c;
+        return text;
+    }
 
-    inline std::unique_ptr<Canvas> s_page, s_wall;   // without / with what the open section adds
-    // The sections: a list down the ink at the left.
-    constexpr float kListX = 92, kListW = 560, kListY = 446, kListPitch = 58;
-    // The help line: under the box (as the F1 menu).
-    constexpr float kHelpX = 790, kHelpY = 916, kHelpW = 1088, kHelpH = 40;
+    // ---- The page behind it all ----
+    constexpr float kPanelX = 960, kPanelY = 410, kPanelH = 440, kRowW = 882, kRowH = 62;
+    // Where a row's value starts and how wide it is; how long a slider is. The name is at the right.
+    constexpr float kValueX = 0, kValueW = 440, kSliderX = kValueX + 60, kSliderW = 250, kNameRight = 38;
+
+    inline std::unique_ptr<Canvas> s_page, s_wall;   // without / with the open section's name
+    // The sections: a list at the lower left.
+    constexpr float kListX = 36, kListW = 360, kListY = 536, kListPitch = 53;
+    // The help line: under the options.
+    constexpr float kHelpX = 880, kHelpY = 852, kHelpW = 962, kHelpH = 44;
 
     inline float ItemY(int i) { return kListY + (float(i) + 0.5f) * kListPitch; }
     inline float ItemX(int) { return kListX; }
@@ -294,12 +303,20 @@ namespace sotl::ui
         s_page = std::make_unique<Canvas>(K(1920), K(1080));
         s_wall = std::make_unique<Canvas>(K(1920), K(1080));
         Canvas& c = *s_page;
-        c.Rect(0, 0, float(c.w), float(c.h), RGB(12, 11, 11));
+        c.Rect(0, 0, float(c.w), float(c.h), kCoal);
         c.Art(L"ART_PAGE", 0, 0, float(c.w), float(c.h));
-        c.Art(L"ART_BOX", 774 * s_k, 376 * s_k, 1122 * s_k, 556 * s_k);
-        Text(c, { 23 }, 1846 * s_k, 338 * s_k, 0, kBone, L"Recompiled for PC  " + version, TA_RIGHT);
+        Text(c, { 24 }, 48 * s_k, 1044 * s_k, 0, kSilver, version);
         c.Finish();
         s_wall->Copy(c, 0, 0);
+    }
+    // The open section's name, over its options.
+    inline void PaintHeading(const std::wstring& name)
+    {
+        if (!s_page)
+            return;
+        s_wall->Copy(*s_page, 0, 0);
+        Text(*s_wall, { 50, true }, 1836 * s_k, 370 * s_k, 0, kHeading, Upper(name), TA_RIGHT);
+        s_wall->Finish();
     }
 
     // ---- Rows ----
@@ -355,79 +372,67 @@ namespace sotl::ui
         if (d.kind == Kind::Help)
         {
             // One line, or two smaller ones.
-            const float room = w - 20 * k;
-            if (Style s{ 26, true }; Width(text, s) <= room)
-                Text(c, s, w / 2, mid, 0, kHelpInk, text, TA_CENTER);
+            const float room = w - 48 * k, right = w - kNameRight * k;
+            if (Style s{ 27 }; Width(text, s) <= room)
+                Text(c, s, right, mid, 0, kHelpInk, text, TA_RIGHT);
             else
             {
-                s.size = 21;
+                s.size = 23;
                 size_t cut = text.rfind(L' ', text.size() / 2 + 8);
                 cut = cut == std::wstring::npos ? text.size() : cut;
-                Text(c, s, w / 2, mid - 10 * k, room, kHelpInk, text.substr(0, cut), TA_CENTER);
-                Text(c, s, w / 2, mid + 11 * k, room, kHelpInk, text.substr(std::min(cut + 1, text.size())), TA_CENTER);
+                Text(c, s, right, mid - 11 * k, room, kHelpInk, text.substr(0, cut), TA_RIGHT);
+                Text(c, s, right, mid + 12 * k, room, kHelpInk, text.substr(std::min(cut + 1, text.size())), TA_RIGHT);
             }
             return;
         }
         if (d.kind == Kind::Note)
         {
-            Text(c, { 23, true }, k, mid + k, w, kBlack, text, TA_LEFT, 0.8f);
-            Text(c, { 23, true }, 0, mid, w, kSilver, text);
+            Text(c, { 24 }, 0, mid, w, kSilver, text);
             return;
         }
-        if (d.kind == Kind::Tab)
+        // The lines of a list: the name at the right, the chosen one on the bar.
+        const float right = w - kNameRight * k, high = std::min(44 * k, h * 0.92f);
+        if (d.kind == Kind::Tab || d.kind == Kind::Foot || d.kind == Kind::Play)
         {
-            // Off-white, the chosen one red with the arrow before it, as the main menu's.
-            const float x = 40 * k;
-            if (d.on)
-                c.Marker(8 * k, mid, 18 * k, lit ? kIce : kRed);
-            Text(c, { 45 }, x, mid, w - x, d.on ? (lit ? kIce : kRed) : lit ? kWhite : kBone, text);
-            return;
-        }
-        if (d.kind == Kind::Foot || d.kind == Kind::Play)
-        {
-            const bool play = d.kind == Kind::Play;
-            c.Plate(0, 0, w, h, lit, enabled, play);
-            Text(c, { play ? 58.0f : 30.0f }, w / 2, mid, w - 40 * k, !enabled ? kOff : lit || play ? kWhite : kBone, text, TA_CENTER);
+            const bool play = d.kind == Kind::Play, on = d.on || play || lit;
+            const float tall = play ? h : high;
+            if (on)
+                c.Lit(0, mid - tall / 2, w, tall, lit && (play || d.on) ? kIce : kRed);
+            if (on || d.kind == Kind::Tab)
+                c.Mark(w - 5 * k, mid, tall * 0.80f, on ? kWhite : kMark);
+            Text(c, { play ? 58.0f : d.kind == Kind::Foot ? 30.0f : 33.0f }, right, mid, w - 60 * k, !enabled ? kOff : on ? kWhite : kBone, Upper(text), TA_RIGHT);
             return;
         }
 
-        // An option: its name, the value after it; the chosen one is red, with the arrow.
+        // An option: its value, and its name at the right; the chosen one on the bar.
         const float vx = kValueX * k, vw = kValueW * k;
         if (lit)
-            c.Marker(4 * k, mid - k, 13 * k, kIce);
-        const float y = mid - k;
-        const Style name{ 31 }, plain{ 31 };
-        const COLORREF ink = !enabled ? kOff : lit ? kIce : kBone;
-        Text(c, name, 34 * k, y, (kValueX - 40) * k, !enabled ? kOff : lit ? kIce : kBone, text);
+            c.Lit(vx + vw + 6 * k, mid - high / 2, w - vx - vw - 6 * k, high);
+        c.Mark(w - 5 * k, mid, high * 0.80f, lit ? kWhite : kMark);
+        const COLORREF ink = !enabled ? kOff : lit ? kWhite : RGB(208, 206, 200);
+        Text(c, { 33 }, right, mid, right - vx - vw - 14 * k, !enabled ? kOff : lit ? kWhite : kBone, Upper(text), TA_RIGHT);
+        const Style plain{ 30 };
         if (d.kind == Kind::Slider)
         {
             const float t = float(d.value - d.lo) / float(std::max(1, d.hi - d.lo));
-            c.Bar(kSliderX * k, y, kSliderW * k, 26 * k, t, lit);
-            Text(c, plain, vx + vw - 14 * k, y, 0, ink, std::to_wstring(d.value) + d.suffix, TA_RIGHT);
+            c.Bar(kSliderX * k, mid, kSliderW * k, t, k, enabled);
+            Text(c, plain, (kSliderX + kSliderW + 26) * k, mid, 0, ink, std::to_wstring(d.value) + d.suffix);
             return;
         }
         if (d.kind == Kind::Button)
         {
-            const float bw = std::max(150.0f * k, Width(d.button, plain) + 70 * k), bh = std::min(46 * k, h * 0.92f);
-            if (d.swatch >= 0)   // a colour: a stroke of it, on one of ink
-            {
-                c.Art(L"ART_STROKE", vx + 34 * k, y - bh / 2 - 3 * k, 232 * k, bh + 6 * k, lit ? kRed : RGB(34, 32, 31));
-                c.Art(L"ART_STROKE", vx + 46 * k, y - bh / 2 + 5 * k, 208 * k, bh - 10 * k, enabled ? COLORREF(d.swatch) : kTrack);
-                return;
-            }
-            c.Art(L"ART_STROKE", vx + 40 * k, y - bh / 2, bw, bh, enabled ? (lit ? kRed : RGB(58, 55, 52)) : kTrack);
-            Text(c, plain, vx + 40 * k + bw / 2, y, 0, !enabled ? kOff : kWhite, d.button, TA_CENTER);
+            const float bw = std::max(170.0f * k, Width(d.button, plain) + 60 * k), bh = std::min(42 * k, h * 0.86f);
+            c.Plate(vx + (vw - bw) / 2, mid - bh / 2, bw, bh, lit, enabled);
+            Text(c, plain, vx + vw / 2, mid, 0, ink, d.button, TA_CENTER);
             return;
         }
         const bool check = d.kind == Kind::Check;
         const std::wstring value = check ? (d.value ? L"On" : L"Off") : d.value >= 0 && size_t(d.value) < d.items.size() ? d.items[size_t(d.value)] : L"";
-        const float vt = vx + 40 * k, wide = Text(c, plain, vt, y, vw - 100 * k, check && !d.value && !lit ? kSilverDim : ink, value);
-        if (lit)   // the arrows; On and Off have one, on the side the value can move to
+        Text(c, plain, vx + vw / 2, mid, vw - 100 * k, ink, value, TA_CENTER);
+        if (lit)
         {
-            if (!check || d.value)
-                c.Chevron(vx + 16 * k, y, 13 * k, -1, kIce);
-            if (!check || !d.value)
-                c.Chevron(check ? vt + wide + 24 * k : vx + vw - 34 * k, y, 13 * k, 1, kIce);
+            c.Chevron(vx + 24 * k, mid, 15 * k, -1, kWhite);
+            c.Chevron(vx + vw - 24 * k, mid, 15 * k, 1, kWhite);
         }
     }
 
@@ -452,7 +457,7 @@ namespace sotl::ui
     {
         RECT r;
         GetWindowRect(row, &r);
-        return { r.left + K(kValueX + 40), r.bottom - K(4) };
+        return { r.left + K(kValueX + 60), r.bottom - K(4) };
     }
     // For the window's WM_MEASUREITEM / WM_DRAWITEM.
     inline bool MenuMessage(UINT msg, LPARAM lp)
@@ -482,7 +487,7 @@ namespace sotl::ui
             else
             {
                 if (hot)
-                    c.Lit(0, 0, float(w), float(h));
+                    c.Rect(0, 0, float(w), float(h), kRed);
                 Text(c, { 29 }, float(K(22)), h * 0.5f, float(w - K(30)), hot ? kWhite : item.current ? kIce : kBone, item.text);
             }
             c.Finish();

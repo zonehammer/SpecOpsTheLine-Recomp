@@ -749,8 +749,8 @@ namespace
     {
         bool folder = FromFolder();
         SetWindowTextW(Item(kSourceNote), folder
-                           ? L"The folder with default.xex and the xbox2 folder (from extract-xiso, Xenia, etc.). It's copied."
-                           : L"A dump of your own disc of Spec Ops: The Line (2010).");
+                           ? L"The folder with default.xex and the SRGame folder (from extract-xiso, Xenia, etc.). It's copied."
+                           : L"A dump of your own disc of Spec Ops: The Line (2012).");
         EnableWindow(Item(kDeleteIso), !folder && !s_busy);
         if (folder)
             SendMessageW(Item(kDeleteIso), BM_SETCHECK, BST_UNCHECKED, 0);

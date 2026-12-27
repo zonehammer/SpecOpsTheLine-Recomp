@@ -45,131 +45,67 @@ PPC_FUNC_IMPL(__imp__sub_82220040) {
 }
 
 // Game functions the runtime hooks or calls: they must exist for the link.
-__attribute__((alias("__imp__sub_822903D0"))) PPC_WEAK_FUNC(sub_822903D0);
-PPC_FUNC_IMPL(__imp__sub_822903D0) {
+__attribute__((alias("__imp__sub_82321EF8"))) PPC_WEAK_FUNC(sub_82321EF8);
+PPC_FUNC_IMPL(__imp__sub_82321EF8) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82291740"))) PPC_WEAK_FUNC(sub_82291740);
-PPC_FUNC_IMPL(__imp__sub_82291740) {
+
+__attribute__((alias("__imp__sub_82322390"))) PPC_WEAK_FUNC(sub_82322390);
+PPC_FUNC_IMPL(__imp__sub_82322390) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82291828"))) PPC_WEAK_FUNC(sub_82291828);
-PPC_FUNC_IMPL(__imp__sub_82291828) {
+
+__attribute__((alias("__imp__sub_8232B8E0"))) PPC_WEAK_FUNC(sub_8232B8E0);
+PPC_FUNC_IMPL(__imp__sub_8232B8E0) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_822919F8"))) PPC_WEAK_FUNC(sub_822919F8);
-PPC_FUNC_IMPL(__imp__sub_822919F8) {
+
+__attribute__((alias("__imp__sub_8232D6B0"))) PPC_WEAK_FUNC(sub_8232D6B0);
+PPC_FUNC_IMPL(__imp__sub_8232D6B0) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82291BA0"))) PPC_WEAK_FUNC(sub_82291BA0);
-PPC_FUNC_IMPL(__imp__sub_82291BA0) {
+
+__attribute__((alias("__imp__sub_823A9530"))) PPC_WEAK_FUNC(sub_823A9530);
+PPC_FUNC_IMPL(__imp__sub_823A9530) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82291DA0"))) PPC_WEAK_FUNC(sub_82291DA0);
-PPC_FUNC_IMPL(__imp__sub_82291DA0) {
+
+__attribute__((alias("__imp__sub_823A9BF8"))) PPC_WEAK_FUNC(sub_823A9BF8);
+PPC_FUNC_IMPL(__imp__sub_823A9BF8) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_822920F8"))) PPC_WEAK_FUNC(sub_822920F8);
-PPC_FUNC_IMPL(__imp__sub_822920F8) {
+
+__attribute__((alias("__imp__sub_823AA248"))) PPC_WEAK_FUNC(sub_823AA248);
+PPC_FUNC_IMPL(__imp__sub_823AA248) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_8231CAB0"))) PPC_WEAK_FUNC(sub_8231CAB0);
-PPC_FUNC_IMPL(__imp__sub_8231CAB0) {
+
+__attribute__((alias("__imp__sub_824D4640"))) PPC_WEAK_FUNC(sub_824D4640);
+PPC_FUNC_IMPL(__imp__sub_824D4640) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_8236E2B8"))) PPC_WEAK_FUNC(sub_8236E2B8);
-PPC_FUNC_IMPL(__imp__sub_8236E2B8) {
+
+__attribute__((alias("__imp__sub_826496A8"))) PPC_WEAK_FUNC(sub_826496A8);
+PPC_FUNC_IMPL(__imp__sub_826496A8) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_8236E550"))) PPC_WEAK_FUNC(sub_8236E550);
-PPC_FUNC_IMPL(__imp__sub_8236E550) {
+
+__attribute__((alias("__imp__sub_8264C2C8"))) PPC_WEAK_FUNC(sub_8264C2C8);
+PPC_FUNC_IMPL(__imp__sub_8264C2C8) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82374438"))) PPC_WEAK_FUNC(sub_82374438);
-PPC_FUNC_IMPL(__imp__sub_82374438) {
+
+__attribute__((alias("__imp__sub_8286C700"))) PPC_WEAK_FUNC(sub_8286C700);
+PPC_FUNC_IMPL(__imp__sub_8286C700) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82374FA0"))) PPC_WEAK_FUNC(sub_82374FA0);
-PPC_FUNC_IMPL(__imp__sub_82374FA0) {
+
+__attribute__((alias("__imp__sub_82BD90C8"))) PPC_WEAK_FUNC(sub_82BD90C8);
+PPC_FUNC_IMPL(__imp__sub_82BD90C8) {
 	PPC_FUNC_PROLOGUE();
 }
-__attribute__((alias("__imp__sub_82375AB8"))) PPC_WEAK_FUNC(sub_82375AB8);
-PPC_FUNC_IMPL(__imp__sub_82375AB8) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82375C90"))) PPC_WEAK_FUNC(sub_82375C90);
-PPC_FUNC_IMPL(__imp__sub_82375C90) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82375F18"))) PPC_WEAK_FUNC(sub_82375F18);
-PPC_FUNC_IMPL(__imp__sub_82375F18) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82376110"))) PPC_WEAK_FUNC(sub_82376110);
-PPC_FUNC_IMPL(__imp__sub_82376110) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82376618"))) PPC_WEAK_FUNC(sub_82376618);
-PPC_FUNC_IMPL(__imp__sub_82376618) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8237A0E0"))) PPC_WEAK_FUNC(sub_8237A0E0);
-PPC_FUNC_IMPL(__imp__sub_8237A0E0) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8237A298"))) PPC_WEAK_FUNC(sub_8237A298);
-PPC_FUNC_IMPL(__imp__sub_8237A298) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8237A468"))) PPC_WEAK_FUNC(sub_8237A468);
-PPC_FUNC_IMPL(__imp__sub_8237A468) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8237A9F0"))) PPC_WEAK_FUNC(sub_8237A9F0);
-PPC_FUNC_IMPL(__imp__sub_8237A9F0) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8237AD08"))) PPC_WEAK_FUNC(sub_8237AD08);
-PPC_FUNC_IMPL(__imp__sub_8237AD08) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8252E4C8"))) PPC_WEAK_FUNC(sub_8252E4C8);
-PPC_FUNC_IMPL(__imp__sub_8252E4C8) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82535F78"))) PPC_WEAK_FUNC(sub_82535F78);
-PPC_FUNC_IMPL(__imp__sub_82535F78) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82580AB8"))) PPC_WEAK_FUNC(sub_82580AB8);
-PPC_FUNC_IMPL(__imp__sub_82580AB8) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_825C9BA8"))) PPC_WEAK_FUNC(sub_825C9BA8);
-PPC_FUNC_IMPL(__imp__sub_825C9BA8) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_825E0A28"))) PPC_WEAK_FUNC(sub_825E0A28);
-PPC_FUNC_IMPL(__imp__sub_825E0A28) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_825E4A30"))) PPC_WEAK_FUNC(sub_825E4A30);
-PPC_FUNC_IMPL(__imp__sub_825E4A30) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8263DE00"))) PPC_WEAK_FUNC(sub_8263DE00);
-PPC_FUNC_IMPL(__imp__sub_8263DE00) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_82779D08"))) PPC_WEAK_FUNC(sub_82779D08);
-PPC_FUNC_IMPL(__imp__sub_82779D08) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_8289AF80"))) PPC_WEAK_FUNC(sub_8289AF80);
-PPC_FUNC_IMPL(__imp__sub_8289AF80) {
-	PPC_FUNC_PROLOGUE();
-}
-__attribute__((alias("__imp__sub_828A4828"))) PPC_WEAK_FUNC(sub_828A4828);
-PPC_FUNC_IMPL(__imp__sub_828A4828) {
+
+__attribute__((alias("__imp__sub_82C6F3C0"))) PPC_WEAK_FUNC(sub_82C6F3C0);
+PPC_FUNC_IMPL(__imp__sub_82C6F3C0) {
 	PPC_FUNC_PROLOGUE();
 }

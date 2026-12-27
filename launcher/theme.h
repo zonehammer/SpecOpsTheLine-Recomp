@@ -1,4 +1,4 @@
-// The look of Setup and the launcher's smaller windows: the ink, paper and blood red
+// The look of Setup and the launcher's smaller windows: the smoke, sand and rust red
 // of the F1 menu (runtime/src/gpu/xenia_bridge.cpp, ApplyStyle). Names below still say
 // "lava" for the accent colour (kept from the Fracture launcher this comes from).
 //
@@ -23,16 +23,16 @@
 
 namespace sotl::theme
 {
-    constexpr COLORREF kBg = RGB(24, 23, 23);   // the menus' ink
-    constexpr COLORREF kPanel = RGB(38, 36, 36);   // a section's panel
-    constexpr COLORREF kEdge = RGB(92, 88, 87);   // borders, slider track: grey
-    constexpr COLORREF kHover = RGB(86, 10, 11);
-    constexpr COLORREF kText = RGB(232, 230, 226);   // paper
-    constexpr COLORREF kDim = RGB(168, 165, 162);
-    constexpr COLORREF kDisabled = RGB(104, 101, 100);
-    constexpr COLORREF kLava = RGB(150, 8, 10);   // blood red (the accent)
-    constexpr COLORREF kLavaHot = RGB(226, 34, 28);   // bright red, highlights
-    constexpr COLORREF kLavaDeep = RGB(70, 5, 7);   // the red's shade
+    constexpr COLORREF kBg = RGB(24, 22, 21);   // the menus' smoke
+    constexpr COLORREF kPanel = RGB(40, 37, 34);   // a section's panel
+    constexpr COLORREF kEdge = RGB(96, 90, 80);   // borders, slider track: grey
+    constexpr COLORREF kHover = RGB(92, 28, 12);
+    constexpr COLORREF kText = RGB(232, 226, 208);   // sand
+    constexpr COLORREF kDim = RGB(172, 165, 145);
+    constexpr COLORREF kDisabled = RGB(106, 101, 92);
+    constexpr COLORREF kLava = RGB(178, 42, 12);   // rust red (the accent)
+    constexpr COLORREF kLavaHot = RGB(224, 74, 32);   // bright red, highlights
+    constexpr COLORREF kLavaDeep = RGB(84, 22, 8);   // the red's shade
     constexpr COLORREF kOnLava = RGB(255, 255, 255);   // text and ticks on the accent colour
     constexpr COLORREF kOnPrimary = RGB(255, 255, 255);   // text on the red Play button
 
