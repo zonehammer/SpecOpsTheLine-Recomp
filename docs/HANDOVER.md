@@ -45,4 +45,4 @@ gives the game a console command after so many seconds (that one opens a level);
 Fixes that can be turned off: `SOTL_NO_TITLE_FIX=1`, `SOTL_NO_MOVIE_RETRY=1`, `SOTL_NO_DATA_PATCH=1`.
 
 Not checked: whole chapters, long sessions, 32:9 and a real ultrawide monitor, markers over enemies (their place is
-calculated, none came up in a test), squad god mode saving somebody, DLC, multiplayer, sound by ear, handhelds, Linux.
+calculated, one came up in a test at 16:9 only), squad god mode saving somebody, DLC, multiplayer, sound by ear, handhelds, Linux.
