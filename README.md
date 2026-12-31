@@ -19,10 +19,6 @@
   <a href="https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues">Report a problem</a>
 </p>
 
-<p align="center">
-  <a href="https://ko-fi.com/zonehammer"><img src="docs/ko-fi.svg" alt="Brought back a favourite? These ports are free. If you're having fun, buy me a coffee and help fuel the next one: ko-fi.com/zonehammer" width="100%"></a>
-</p>
-
 > [!IMPORTANT]
 > **This repository contains no game data.** You need your own copy of Spec Ops: The Line
 > for Xbox 360. Setup extracts your disc and builds the game on your PC.
@@ -174,3 +170,8 @@ licences. It contains no game code or assets, and the icon, launcher background 
 game's files (see Credits); the screenshots show the running game. It is intended for people who own a legitimate copy of Spec Ops: The Line. It is not
 affiliated with or endorsed by the game's developer or publisher. Spec Ops: The Line is a trademark of its
 respective owner.
+
+<p align="center">
+  Enjoying this port? You can help fuel the next one.<br><br>
+  <a href="https://ko-fi.com/zonehammer"><img src="docs/ko-fi-small.svg" alt="Support me on Ko-fi" width="230"></a>
+</p>
