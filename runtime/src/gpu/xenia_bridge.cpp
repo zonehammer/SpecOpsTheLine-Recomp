@@ -3190,6 +3190,10 @@ namespace
         int limit = env ? 1 << 30 : 24;
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
+        // SOTL_DUMP_FROM=<seconds>: nothing before that. SOTL_DUMP_SMALL=<n>: every n-th pixel (for quick bursts).
+        if (const char* from = std::getenv("SOTL_DUMP_FROM"))
+            std::this_thread::sleep_for(std::chrono::milliseconds(int(std::atof(from) * 1000)));
+        const uint32_t step = std::getenv("SOTL_DUMP_SMALL") ? uint32_t(std::max(1, std::atoi(std::getenv("SOTL_DUMP_SMALL")))) : 1;
         for (int n = 0; n < limit; n++)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(interval));
@@ -3227,16 +3231,16 @@ namespace
             std::snprintf(name, sizeof(name), "frame_%05d.ppm", n);
             FILE* f = std::fopen((dir / name).string().c_str(), "wb");
             uint64_t sum = 0;
-            std::vector<uint8_t> row(size_t(image.width) * 3);
+            std::vector<uint8_t> row(size_t(image.width / step) * 3);
             if (f)
-                std::fprintf(f, "P6\n%u %u\n255\n", image.width, image.height);
-            for (uint32_t y = 0; y < image.height; y++)
+                std::fprintf(f, "P6\n%u %u\n255\n", image.width / step, image.height / step);
+            for (uint32_t y = 0; y < image.height / step; y++)
             {
-                const uint8_t* src = image.data.data() + y * image.stride;
-                for (uint32_t x = 0; x < image.width; x++)
+                const uint8_t* src = image.data.data() + y * step * image.stride;
+                for (uint32_t x = 0; x < image.width / step; x++)
                 {
-                    std::memcpy(&row[x * 3], src + x * 4, 3);
-                    sum += src[x * 4] + src[x * 4 + 1] + src[x * 4 + 2];
+                    std::memcpy(&row[x * 3], src + x * step * 4, 3);
+                    sum += src[x * step * 4] + src[x * step * 4 + 1] + src[x * step * 4 + 2];
                 }
                 if (f)
                     std::fwrite(row.data(), 1, row.size(), f);

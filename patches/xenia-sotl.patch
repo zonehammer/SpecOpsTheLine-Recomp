@@ -24701,10 +24701,18 @@ index 23db4ec09..03a3c98ed 100644
  
      explicit Modification(uint64_t modification_value = 0)
 diff --git a/src/xenia/gpu/dxbc_shader_translator_fetch.cc b/src/xenia/gpu/dxbc_shader_translator_fetch.cc
-index 64ee66b9b..0e211159e 100644
+index 64ee66b9b..6ac043a2e 100644
 --- a/src/xenia/gpu/dxbc_shader_translator_fetch.cc
 +++ b/src/xenia/gpu/dxbc_shader_translator_fetch.cc
-@@ -14,6 +14,7 @@
+@@ -7,6 +7,7 @@
+  ******************************************************************************
+  */
+ 
++#include <cstdlib>
+ #include <algorithm>
+ #include <cmath>
+ #include <memory>
+@@ -14,6 +15,7 @@
  
  #include "third_party/fmt/include/fmt/format.h"
  #include "xenia/base/assert.h"
@@ -24712,7 +24720,48 @@ index 64ee66b9b..0e211159e 100644
  #include "xenia/base/math.h"
  #include "xenia/base/string.h"
  #include "xenia/gpu/dxbc_shader_translator.h"
-@@ -142,14 +143,42 @@ void DxbcShaderTranslator::ProcessVertexFetchInstruction(
+@@ -23,6 +25,40 @@ namespace xe {
+ namespace gpu {
+ using namespace ucode;
+ 
++#if XE_WET_RUNTIME
++// Spec Ops: The Line's glow and distance blur: Unreal's blur in its lengths of
++// 4 to 16 samples, and the two passes that shrink the picture for it. Their
++// samples are two guest pixels apart and count on the filter to cover what lies
++// between. With resolution scaling it covers less: at 1440p the shrinking saw a
++// quarter of the picture (glow flashing on sparks and flames) and the blur left
++// a grid. SOTL_OLD_GLOW=1 is the old way.
++static bool SotlWideSamples(uint64_t hash) {
++  static const bool old_glow = std::getenv("SOTL_OLD_GLOW") != nullptr;
++  if (old_glow) {
++    return false;
++  }
++  switch (hash) {
++    case 0x7CFFEE2EC6EC4BC1ull:
++    case 0xA5CB49E6CA4F3DA6ull:
++    case 0x193FB0C6CAAB9B01ull:
++    case 0x7DE841E6DA43F456ull:
++    case 0x0FAF428D90EDA986ull:
++    case 0x4F88672D134CC241ull:
++    case 0x2BF60EF6E46075E8ull:
++    case 0xC880E697F898C68Full:
++    case 0xF0BAFE2D5DD7C696ull:
++    case 0xB72089C319FCDEE1ull:
++    case 0xC64733703EE07425ull:
++    case 0xDBEB78144BEBB5CFull:
++    case 0xE4BA5F48D34234FAull:
++    case 0x6E7E3D8E469D36ABull:
++    case 0x6EC4148F08EBBDA0ull:
++      return true;
++  }
++  return false;
++}
++#endif
++
+ void DxbcShaderTranslator::ProcessVertexFetchInstruction(
+     const ParsedVertexFetchInstruction& instr) {
+   if (emit_source_map_) {
+@@ -142,14 +178,42 @@ void DxbcShaderTranslator::ProcessVertexFetchInstruction(
      address_src = address_temp_src;
    }
  
@@ -24760,7 +24809,7 @@ index 64ee66b9b..0e211159e 100644
    // Loading the FXC way, Load4.xyw becomes Load2 and Load - would be a
    // compromise between AMD, where there are load_dwordx2/3/4, and Nvidia, where
    // a ByteAddressBuffer is more like an R32_UINT buffer.
-@@ -219,6 +248,11 @@ void DxbcShaderTranslator::ProcessVertexFetchInstruction(
+@@ -219,6 +283,11 @@ void DxbcShaderTranslator::ProcessVertexFetchInstruction(
    }
    a_.OpEndIf();
  
@@ -24772,7 +24821,25 @@ index 64ee66b9b..0e211159e 100644
    dxbc::Src result_src(dxbc::Src::R(system_temp_result_));
  
    // - Endian swap the words.
-@@ -933,6 +967,33 @@ void DxbcShaderTranslator::ProcessTextureFetchInstruction(
+@@ -874,6 +943,17 @@ void DxbcShaderTranslator::ProcessTextureFetchInstruction(
+     // the texture is 3D unconditionally.
+     size_needed_components |= 0b1000;
+   }
++#if XE_WET_RUNTIME
++  const bool sotl_wide =
++      (draw_resolution_scale_x_ > 1 || draw_resolution_scale_y_ > 1) &&
++      instr.opcode == FetchOpcode::kTextureFetch &&
++      instr.dimension == xenos::FetchOpDimension::k2D && is_pixel_shader() &&
++      !instr.attributes.unnormalized_coordinates &&
++      SotlWideSamples(current_shader().ucode_data_hash());
++  if (sotl_wide) {
++    size_needed_components |= 0b0011;
++  }
++#endif
+   uint32_t size_and_is_3d_temp =
+       size_needed_components ? PushSystemTemp() : UINT32_MAX;
+   if (size_needed_components) {
+@@ -933,6 +1013,33 @@ void DxbcShaderTranslator::ProcessTextureFetchInstruction(
            ? uint32_t(draw_resolution_scale_x_ > 1) |
                  (uint32_t(draw_resolution_scale_y_ > 1) << 1)
            : 0;
@@ -24806,6 +24873,49 @@ index 64ee66b9b..0e211159e 100644
  
    if (instr.opcode == FetchOpcode::kGetTextureWeights) {
      // FIXME(Triang3l): Mip lerp factor needs to be calculated, and the
+@@ -1978,6 +2085,42 @@ void DxbcShaderTranslator::ProcessTextureFetchInstruction(
+             }
+             if (grad_v_temp != UINT32_MAX) {
+               assert_not_zero(grad_component_count);
++#if XE_WET_RUNTIME
++              if (sotl_wide) {
++                // As many samples each way as host pixels in a guest one, two
++                // host pixels apart (each covers two): the guest filter's reach.
++                const uint32_t nx = draw_resolution_scale_x_;
++                const uint32_t ny = draw_resolution_scale_y_;
++                uint32_t at_temp = PushSystemTemp();
++                uint32_t one_temp = PushSystemTemp();
++                uint32_t sum_temp = PushSystemTemp(0b1111);
++                for (uint32_t i = 0; i < nx * ny; ++i) {
++                  a_.OpDiv(dxbc::Dest::R(at_temp, 0b0011),
++                           dxbc::Src::LF((float(i % nx) * 2.0f - (nx - 1)) / nx,
++                                         (float(i / nx) * 2.0f - (ny - 1)) / ny,
++                                         0.0f, 0.0f),
++                           dxbc::Src::R(size_and_is_3d_temp));
++                  a_.OpAdd(dxbc::Dest::R(at_temp, 0b0011),
++                           dxbc::Src::R(at_temp),
++                           dxbc::Src::R(coord_and_sampler_temp));
++                  a_.OpMov(dxbc::Dest::R(at_temp, 0b0100),
++                           dxbc::Src::R(coord_and_sampler_temp));
++                  a_.OpSampleD(
++                      dxbc::Dest::R(one_temp, used_result_nonzero_components),
++                      dxbc::Src::R(at_temp), 3, srv_unsigned, sampler,
++                      dxbc::Src::R(grad_h_lod_temp), dxbc::Src::R(grad_v_temp),
++                      srv_grad_component_count);
++                  a_.OpAdd(
++                      dxbc::Dest::R(sum_temp, used_result_nonzero_components),
++                      dxbc::Src::R(sum_temp), dxbc::Src::R(one_temp));
++                }
++                a_.OpMul(dxbc::Dest::R(layer_value_temp,
++                                       used_result_nonzero_components),
++                         dxbc::Src::R(sum_temp),
++                         dxbc::Src::LF(1.0f / float(nx * ny)));
++                PopSystemTemp(3);
++              } else
++#endif
+               a_.OpSampleD(dxbc::Dest::R(layer_value_temp,
+                                          used_result_nonzero_components),
+                            dxbc::Src::R(coord_and_sampler_temp), 3,
 diff --git a/src/xenia/gpu/graphics_system.cc b/src/xenia/gpu/graphics_system.cc
 index aa96166ef..7885f397c 100644
 --- a/src/xenia/gpu/graphics_system.cc
