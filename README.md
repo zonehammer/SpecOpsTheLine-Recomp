@@ -69,16 +69,23 @@ At 21:9:
 
 ## Status
 
-**Version 0.1.0, the first one.** The game starts, begins a new campaign and plays. It has been played from the opening
-into chapter 4 in one sitting of almost an hour, and Resume Game carries on from there. All the campaign's levels have been
-opened and played for a moment, and the story runs at the same speed at 30, 60 and 120 FPS.
-Nobody has played it from start to finish yet, so please
-[report](https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues) what you find.
+**Version 0.1.1.** The whole campaign has been played through from start to finish, and the story runs at the same speed
+at 30, 60 and 120 FPS. Please [report](https://github.com/zonehammer/SpecOpsTheLine-Recomp/issues) what you find.
 
-Not tested yet: the chapters after that from start to finish, a real ultrawide monitor, 32:9, DLC, handheld PCs and Linux.
-Online play isn't supported.
+Known: in the burning room on the bridge (chapter 14), big flames appear suddenly as you walk through. It isn't clear yet
+whether the original does that too.
+
+Not tested yet: a real ultrawide monitor, 32:9, DLC, handheld PCs and Linux. Online play isn't supported.
 
 Only the European disc with English, German and Italian is supported (title ID 54540843, media ID 26721823).
+
+## What's new in 0.1.1
+
+- Fixed a crash after a long session (about an hour and a half)
+- Fixed scrambled squares on floors and walls that stayed until a reload
+- Fixed a grid of dots around sparks and flames at 1440p and 4K: the glow is smooth now
+- F1, Effects has a test switch, "Test: hide flares behind things", for lights that shine through walls. It is off by
+  default and isn't saved
 
 ## Installing (Windows 10/11, 64-bit)
 
