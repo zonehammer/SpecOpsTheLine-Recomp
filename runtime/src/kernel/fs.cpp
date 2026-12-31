@@ -26,6 +26,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <cerrno>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -552,7 +554,10 @@ namespace
             if (!f->fp && std::string(mode) == "r+b")
                 f->fp = std::fopen(r.host.string().c_str(), "rb");
             if (!f->fp)
+            {
+                Log("open: %s is there but can't be opened: %s", r.host.string().c_str(), std::strerror(errno));
                 return fail(STATUS_ACCESS_DENIED);
+            }
         }
 
         if (!f->isDirectory)
@@ -713,6 +718,18 @@ namespace sotl
             { "cache:", "\\device\\harddisk0\\cache0" },
         };
         Log("VFS: game: -> %s (read-only), hdd: -> %s", gameDir.string().c_str(), hddDir.string().c_str());
+#ifdef _WIN32
+        // Unreal keeps every level and sound file it has opened open. The C runtime allows 512 at
+        // once, which Spec Ops: The Line reached after an hour and a half: the next level file
+        // "couldn't be opened" and the game crashed on it. 8192 is the most the runtime takes.
+        // For tests: SOTL_FILE_LIMIT=<other limit>, SOTL_HOLD_FILES=<files already open>.
+        const char* limit = std::getenv("SOTL_FILE_LIMIT");
+        const int files = _setmaxstdio(limit ? std::atoi(limit) : 8192);
+        Log("VFS: up to %d files open at once", files);
+        if (const char* hold = std::getenv("SOTL_HOLD_FILES"))
+            for (int i = std::atoi(hold); i > 0; i--)
+                std::fopen("NUL", "rb");
+#endif
 
         // Dual-layer discs split big folders as name0, name1, ... with no "name";
         // the title asks for "name". Present the parts as one folder (lowest first).

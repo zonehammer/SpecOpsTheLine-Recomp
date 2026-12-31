@@ -51,3 +51,9 @@ Played by the user: the opening into chapter 4 in one session of 54 minutes; Res
 
 Not checked: chapters 4 to 15 from start to finish, 32:9 and a real ultrawide monitor, markers over enemies (their place is
 calculated, one came up in a test at 16:9 only), squad god mode saving somebody, DLC, multiplayer, sound by ear, handhelds, Linux.
+
+## After 0.1.0: the second long session
+
+- **Crash after 84 minutes.** Unreal keeps every level and sound file open, and the C runtime allows 512 at once. `fs.cpp` raises it to 8192. `SOTL_FILE_LIMIT=512 SOTL_HOLD_FILES=485` brings the crash back. A file that is there but can't be opened is logged.
+- **Scrambled squares on floors and walls until a reload.** Unreal tidies its texture memory with draws that write to memory (memexport). With shaders compiled in the background, such a draw was left out if its shader wasn't ready, and nothing made up for it. The submission now waits for its shaders when it holds one (`sotl_wait_for_pipelines`, Xenia patch). `SOTL_NO_EXPORT_WAIT=1` is the old way. The console command `TEXTUREDEFRAG` tidies at once. Dropping every such draw gave the same kind of squares as in the user's pictures.
+- **Red glow in SP_DollsHouse (burning street): not settled.** Visibility questions are answered "all of it" (1000 samples), so flares may shine through things. F1, Effects, "Test: hide flares behind things" measures them instead (`SOTL_REAL_OCCLUSION=1` from the start). It isn't saved. The pictured flare was not reached in a test. Walker's red arms are there with it on and off.

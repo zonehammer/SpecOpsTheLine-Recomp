@@ -2180,6 +2180,19 @@ namespace
                 if (std::memcmp(&was, &e, sizeof(e)))
                     SetEffects(e);
             }
+#if GAME_SOTL
+            {
+                // For the user's comparison: the engine asks the graphics card how much of each light it
+                // can see, and Xenia always answers "all of it", so lens flares shine through walls.
+                bool real = xe::gpu::sotl_real_occlusion != 0;
+                if (RowCheck("Test: hide flares behind things", &real,
+                             "Light flares go out when something is in front of the light. If things flicker or vanish, turn it off. Off again after a restart."))
+                {
+                    xe::gpu::sotl_real_occlusion = real;
+                    sotl::renderer_host::Log(real ? "Test: visibility measured" : "Test: visibility always answered as visible");
+                }
+            }
+#endif
             {
                 int sf = sotl::options::ScreenFilter(), sfs = sotl::options::ScreenFilterStrength();
                 int nsf = sf, nsfs = sfs;
